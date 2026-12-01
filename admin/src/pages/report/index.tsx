@@ -595,6 +595,20 @@ export default function ReportPage() {
 
   // พิมพ์ / PDF แบบตารางวันหยุด+วันลา (เลือกคน/สถานะ/สาขา/ประเภทได้) — รายชื่อตั้งต้น = พนักงานตามตัวกรองกลุ่ม/แผนก (ไม่ผูกกับช่องค้นหา)
   const [showPdf, setShowPdf] = useState(false)
+  // พักร้อนคงเหลือ (โควต้า − ใช้ไป) ของปีที่ดูอยู่ — โหลดเฉพาะตอนเปิดหน้าต่างพิมพ์/Excel · ปีอ้างอิงจากวันสุดท้ายของช่วงที่แสดง
+  const pdfYear = Number((activeDateKeys[activeDateKeys.length - 1] ?? '').slice(0, 4)) || year
+  const { data: vacBalances, isLoading: vacLoading, isError: vacError } = useQuery<any[]>({
+    queryKey: ['admin', 'leave-balances', 'employees', pdfYear],
+    queryFn: () => api.get('/api/v1/admin/leave-balances/employees', { params: { year: pdfYear } }).then(r => r.data.data),
+    enabled: showPdf,
+    retry: false,
+  })
+  const vacationRemaining = useMemo(() => {
+    if (!vacBalances) return undefined
+    const m: Record<string, number> = {}
+    for (const b of vacBalances) m[b.employee_id] = (b.vacation?.total ?? 0) - (b.vacation?.used ?? 0)
+    return m
+  }, [vacBalances])
   const pdfList = useMemo(() => allEmployees
     .filter(emp => matchesOrgFilter(employeeOrgMap[emp.id], orgFilterNoBranch))
     .map(emp => ({ info: emp, byDate: empMap.get(emp.id)?.byDate ?? new Map<string, AttendanceRecord[]>() })), [allEmployees, empMap, employeeOrgMap, orgFilterNoBranch])
@@ -794,6 +808,9 @@ export default function ReportPage() {
           dateKeys={activeDateKeys}
           title={viewMode === 'range' ? `ตารางวันหยุด/วันลา ${fmtThaiDate(rangeStart)} – ${fmtThaiDate(rangeEnd)}` : `ตารางวันหยุด/วันลา ${MONTHS_TH[month - 1]} ${year + 543}`}
           cellOf={pdfCell}
+          vacationRemaining={vacationRemaining}
+          vacationLoading={vacLoading}
+          vacationError={vacError}
           onClose={() => setShowPdf(false)}
         />
       )}
