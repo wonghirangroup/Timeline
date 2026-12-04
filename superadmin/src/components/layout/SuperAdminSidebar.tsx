@@ -1,10 +1,11 @@
 // admin/src/components/layout/SuperAdminSidebar.tsx
 import { NavLink, useNavigate } from 'react-router-dom'
-import { X, LayoutDashboard, Building2, Package, CreditCard, ClipboardList, Megaphone, LogOut, ExternalLink, Settings, Image } from 'lucide-react'
+import { X, LayoutDashboard, Building2, Package, CreditCard, ClipboardList, Megaphone, LogOut, ExternalLink, Settings, Image, Activity } from 'lucide-react'
 import { useAuthStore } from '../../stores/authStore'
 
 const NAV_ITEMS = [
   { path: '/dashboard',    label: 'ภาพรวมระบบ',          Icon: LayoutDashboard },
+  { path: '/usage',        label: 'การใช้งานระบบ',        Icon: Activity },
   { path: '/tenants',      label: 'จัดการ Tenant',        Icon: Building2 },
   { path: '/packages',     label: 'Package & Plan',       Icon: Package },
   { path: '/billing',      label: 'Billing & Payment',    Icon: CreditCard },

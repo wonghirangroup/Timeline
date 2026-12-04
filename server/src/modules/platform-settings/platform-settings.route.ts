@@ -44,5 +44,9 @@ export async function platformSettingsPublicRoutes(app: FastifyInstance) {
   app.get('/platform-contact', {
     preHandler: [tenantMiddleware, requireRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EXECUTIVE', 'DEPT_HEAD')],
     schema: { tags: ['Admin'], summary: 'ช่องทางชำระเงิน/ติดต่อของ TimeLine (SuperAdmin ตั้งค่าไว้)', security: [{ oauth2: [] }] },
-  }, async () => ok(await svc.getPlatformSettings()))
+  }, async () => {
+    // ความจุเครื่องฐานข้อมูลเป็นข้อมูลภายในของแพลตฟอร์ม — ไม่ส่งให้แอดมินของ tenant
+    const { db_capacity_gb: _internal, ...contact } = (await svc.getPlatformSettings()) as Record<string, unknown>
+    return ok(contact)
+  })
 }

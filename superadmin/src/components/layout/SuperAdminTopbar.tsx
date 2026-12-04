@@ -8,6 +8,7 @@ import { useToast } from '../ui/Toast'
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'ภาพรวม Platform',
   '/tenants':   'จัดการ Tenant',
+  '/usage':     'การใช้งานระบบ',
   '/packages':  'Package & Plan',
   '/billing':    'Billing & Payment',
   '/onboarding':    'Onboarding Checklist',

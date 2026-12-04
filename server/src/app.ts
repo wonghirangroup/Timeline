@@ -30,6 +30,8 @@ import { orgStructureRoutes } from './modules/org-structure/org-structure.route'
 import { employeeStatusTypeRoutes } from './modules/employee-status-type/employee-status-type.route'
 import { groupRoutes } from './modules/group/group.route'
 import { rosterTemplateRoutes } from './modules/roster-template/roster-template.route'
+import { usageRoutes } from './modules/usage/usage.route'
+import { registerUsageMetrics, startUsageMetricsJob } from './modules/usage/usage.metrics'
 import { dashboardRoutes } from './modules/dashboard/dashboard.route'
 import { notificationRoutes } from './modules/notifications/notifications.route'
 import { settingsRoutes } from './modules/settings/settings.route'
@@ -128,6 +130,7 @@ app.register(formbody)   // รับ application/x-www-form-urlencoded (OAuth2 
 app.register(jwt, { secret: process.env.JWT_ACCESS_SECRET! })
 
 registerAdminActivityLog(app)   // บันทึกทุกคำขอของแอดมิน (หน้า บันทึกกิจกรรม → การกระทำของแอดมิน)
+registerUsageMetrics(app)       // นับโหลดต่อ tenant ต่อชั่วโมง (Superadmin → การใช้งานระบบ)
 
 // ── Health ────────────────────────────────────────────────────────
 app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }))
@@ -172,6 +175,7 @@ app.register(systemAnnouncementRoutes, { prefix: '/api/v1/super-admin' }) // SUP
 app.register(platformSettingsRoutes,       { prefix: '/api/v1/super-admin' }) // SUPER_ADMIN: ช่องทางชำระเงิน/ติดต่อระดับแพลตฟอร์ม (feedback 2026-09-24)
 app.register(platformSettingsPublicRoutes, { prefix: '/api/v1/admin' })       // แอดมิน tenant: อ่านช่องทางชำระเงิน/ติดต่อ (read-only)
 app.register(loginAdsRoutes,       { prefix: '/api/v1/super-admin' })         // SUPER_ADMIN: จัดการแบนเนอร์หน้า login แอดมิน
+app.register(usageRoutes,          { prefix: '/api/v1/super-admin' })         // SUPER_ADMIN: การใช้งานระบบ (ลิมิต/วัน-เดือน-ปี/จุดพีค)
 app.register(loginAdsPublicRoutes, { prefix: '/api/v1' })                     // public: หน้า login ดึงก่อนล็อกอิน (ไม่มี auth)
 
 // ── Start ─────────────────────────────────────────────────────────
@@ -184,6 +188,7 @@ const start = async () => {
     startAdminActivityCleanupCron()
     startVacationPolicyCron()
     startResignationEffectiveCron()
+    startUsageMetricsJob()
   } catch (err) {
     app.log.error(err)
     process.exit(1)

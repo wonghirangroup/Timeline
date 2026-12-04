@@ -13,6 +13,7 @@ import SAOnboardingPage   from './pages/onboarding'
 import SAAnnouncementPage from './pages/announcement'
 import SAPlatformSettingsPage from './pages/settings'
 import SALoginAdsPage     from './pages/login-ads'
+import SAUsagePage        from './pages/usage'
 
 function SuperAdminRoutes() {
   const token = useAuthStore(s => s.token)
@@ -33,6 +34,7 @@ function SuperAdminRoutes() {
         <Route path="announcement" element={<SAAnnouncementPage />} />
         <Route path="settings"     element={<SAPlatformSettingsPage />} />
         <Route path="login-ads"    element={<SALoginAdsPage />} />
+        <Route path="usage"        element={<SAUsagePage />} />
         <Route path="*"            element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </SuperAdminLayout>
