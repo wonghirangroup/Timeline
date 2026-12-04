@@ -3,6 +3,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
 import './index.css'
 import BottomNav    from './components/layout/BottomNav'
+import VacationNoticePopup from './components/shared/VacationNoticePopup'
 import { PageLoader } from './components/ui'
 import { useAuthStore, getLastKnownEmployeeName } from './stores/authStore'
 import { devLogin, liffLogin, reportIssue, sendBootDiag } from './lib/axios'
@@ -404,6 +405,7 @@ export default function App() {
         </Routes>
       </Suspense>
       {bootState === 'authed' && <BottomNav />}
+      {bootState === 'authed' && <VacationNoticePopup />}
     </BrowserRouter>
   )
 }

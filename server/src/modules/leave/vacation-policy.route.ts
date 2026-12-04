@@ -30,7 +30,7 @@ export async function vacationPolicyRoutes(app: FastifyInstance) {
   }, async (req: any, reply) => {
     const ym = req.body?.ym ?? defaultPrevYm()
     if (!isMonthEnded(ym)) return reply.code(400).send(fail('MONTH_NOT_ENDED', 'เดือนนี้ยังไม่จบ ให้โบนัสได้หลังสิ้นเดือน'))
-    const r = await grantUnderQuotaBonus(req.tenantId, ym)
+    const r = await grantUnderQuotaBonus(req.tenantId, ym, undefined, req.userId)
     return ok(r, `เดือน ${r.ym} — ให้โบนัสรวม ${r.totalDays} วัน แก่ ${r.granted} คน (หยุดครบแล้ว ${r.skipped} คน)`)
   })
 
@@ -52,7 +52,7 @@ export async function vacationPolicyRoutes(app: FastifyInstance) {
     },
   }, async (req: any, reply) => {
     if (!isMonthEnded(req.body.ym)) return reply.code(400).send(fail('MONTH_NOT_ENDED', 'เดือนนี้ยังไม่จบ ดูประมาณการได้ แต่ให้โบนัสได้หลังสิ้นเดือน'))
-    const r = await grantUnderQuotaBonus(req.tenantId, req.body.ym, req.body.employee_ids)
+    const r = await grantUnderQuotaBonus(req.tenantId, req.body.ym, req.body.employee_ids, req.userId)
     return ok(r, `ให้โบนัสพักร้อนเดือน ${r.ym} รวม ${r.totalDays} วัน แก่ ${r.granted} คน`)
   })
 

@@ -5,6 +5,7 @@
 //
 // รูปแบบไฟล์: pure resolver (…FromChain, ไม่แตะ DB — unit test ได้ตรงๆ) + loader (ต่อ DB)
 // ตามแบบ group.service.ts เดิม
+import { recordVacationChange } from './vacation-notice.service'
 import { MonthlyCapError } from './monthly-cap'
 import { prisma } from '../../common/utils/prisma'
 import { bangkokToday } from '../../common/utils/time'
@@ -201,7 +202,7 @@ async function writeVacationGrant(
   tenantId: string, employeeId: string, year: number, ym: string,
   source: 'UNDER_QUOTA_BONUS' | 'ANNUAL_RESET' | 'HOLIDAY_WORKED' | 'CONFLICT_DEDUCTION' | 'MANUAL',
   opts: { setTotal?: number; incTotal?: number; incUsed?: number; leaveType?: 'SICK' | 'PERSONAL' | 'VACATION' | 'MATERNITY' | 'COMPENSATE' | 'OTHER'; note?: string; createdBy?: string },
-) {
+): Promise<boolean> { // false = ให้ไปแล้วรอบนี้ ไม่ได้เขียนอะไรเพิ่ม
   const leaveType = opts.leaveType ?? 'VACATION'
   const days = opts.setTotal != null ? opts.setTotal : (opts.incTotal ?? -(opts.incUsed ?? 0))
   try {
@@ -225,9 +226,10 @@ async function writeVacationGrant(
     })
   } catch (e: any) {
     // unique([employee_id, source, year, ym]) ชน = ให้ไปแล้วรอบนี้ (idempotent กัน cron รันซ้ำ)
-    if (e.code === 'P2002') return
+    if (e.code === 'P2002') return false
     throw e
   }
+  return true
 }
 
 // ข้อ 1 — แอดมินหักโควต้าตอนอนุมัติคำขอที่ has_conflict=true
@@ -379,7 +381,8 @@ export async function listUnderQuotaBonusReview(tenantId: string, ym: string) {
   return { ym, month_ended: isMonthEnded(ym), skip_ids: skipRows.map(s => s.employee_id), rows: out, skipped, auto: (await prisma.tenant.findFirst({ where: { id: tenantId }, select: { vacation_bonus_auto: true } }))?.vacation_bonus_auto ?? false }
 }
 
-export async function grantUnderQuotaBonus(tenantId: string, ym: string, onlyEmployeeIds?: string[]) {
+// grantedBy = แอดมินที่กดให้เอง (แจ้งพนักงานในแอป) · cron อัตโนมัติไม่ส่ง
+export async function grantUnderQuotaBonus(tenantId: string, ym: string, onlyEmployeeIds?: string[], grantedBy?: string) {
   const [y] = ym.split('-').map(Number)
   const calc = await computeUnderQuotaRows(tenantId, ym, onlyEmployeeIds)
   let { rows } = calc
@@ -390,7 +393,8 @@ export async function grantUnderQuotaBonus(tenantId: string, ym: string, onlyEmp
   }
   let granted = 0, totalDays = 0
   for (const r of rows) {
-    await writeVacationGrant(tenantId, r.employee_id, y, ym, 'UNDER_QUOTA_BONUS', { incTotal: r.shortfall, note: `หยุดได้จริงไม่ครบโควต้า ${ym} (${r.effective_off}/${r.quota}) ได้รับ +${r.shortfall} วัน` })
+    const added = await writeVacationGrant(tenantId, r.employee_id, y, ym, 'UNDER_QUOTA_BONUS', { incTotal: r.shortfall, note: `หยุดได้จริงไม่ครบโควต้า ${ym} (${r.effective_off}/${r.quota}) ได้รับ +${r.shortfall} วัน` })
+    if (added && grantedBy) await recordVacationChange(tenantId, r.employee_id, y, r.shortfall, grantedBy)
     granted++; totalDays += r.shortfall
   }
   return { ym, granted, skipped, totalDays }

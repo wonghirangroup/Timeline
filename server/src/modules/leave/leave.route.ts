@@ -1,6 +1,7 @@
 // server/src/modules/leave/leave.route.ts
 import { capMessage } from './monthly-cap'
 import { getVacationProgress } from './vacation-policy.service'
+import { listUnseenVacationNotices, markVacationNoticesSeen } from './vacation-notice.service'
 import { FastifyInstance } from 'fastify'
 import { tenantMiddleware } from '../../common/middleware/tenant'
 import { requireRole }      from '../../common/middleware/rbac'
@@ -417,6 +418,7 @@ export async function leaveRoutes(app: FastifyInstance) {
     const result = await batchUpsertLeaveBalances(
       req.tenantId,
       items.map((i: any) => ({ ...i, year })),
+      req.userId,
     )
     return ok(result, `บันทึก ${result.count} รายการสำเร็จ`)
   })
@@ -463,7 +465,7 @@ export async function leaveRoutes(app: FastifyInstance) {
       },
     },
   }, async (req: any) => {
-    const balance = await upsertLeaveBalance(req.tenantId, req.body)
+    const balance = await upsertLeaveBalance(req.tenantId, req.body, req.userId)
     return ok(balance, 'ตั้งค่าโควต้าสำเร็จ')
   })
 
@@ -481,6 +483,27 @@ export async function leaveRoutes(app: FastifyInstance) {
   }, async (req: any, reply) => {
     if (!requireOwnEmployeeId(req, reply)) return
     return ok(await getVacationProgress(req.tenantId, req.employeeId))
+  })
+
+  // GET /api/v1/employee/vacation-notices — พักร้อนที่แอดมินเพิ่มให้และยังไม่ได้กดรับทราบ
+  app.get('/employee/vacation-notices', {
+    preHandler: [tenantMiddleware, requireFeature('leave_balance')],
+    schema: { tags: ['Employee'], summary: 'รายการแจ้งได้พักร้อนเพิ่มที่ยังไม่รับทราบ (LIFF)', security: [{ oauth2: [] }] },
+  }, async (req: any, reply) => {
+    if (!requireOwnEmployeeId(req, reply)) return
+    return ok(await listUnseenVacationNotices(req.tenantId, req.employeeId))
+  })
+
+  // POST /api/v1/employee/vacation-notices/ack — กดรับทราบ (เฉพาะรายการของตัวเอง)
+  app.post('/employee/vacation-notices/ack', {
+    preHandler: [tenantMiddleware, requireFeature('leave_balance')],
+    schema: {
+      tags: ['Employee'], summary: 'รับทราบการได้พักร้อนเพิ่ม (LIFF)', security: [{ oauth2: [] }],
+      body: { type: 'object', required: ['ids'], properties: { ids: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' } } } },
+    },
+  }, async (req: any, reply) => {
+    if (!requireOwnEmployeeId(req, reply)) return
+    return ok(await markVacationNoticesSeen(req.tenantId, req.employeeId, req.body.ids))
   })
 
   // GET /api/v1/employee/leave-balances

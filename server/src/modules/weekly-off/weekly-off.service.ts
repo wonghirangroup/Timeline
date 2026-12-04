@@ -780,6 +780,8 @@ export async function resolveWorkedOnOwnDayOffAlert(tenantId: string, attendance
   } else if (data.action === 'VACATION') {
     // คุยกับพนักงานแล้ว — เก็บเป็นวันลาพักร้อนสะสม (feedback 2026-10-16)
     await grantHolidayCompensation(tenantId, record.employee_id, data.compensateDays ?? 1, record.date.getUTCFullYear(), 'VACATION')
+    const { recordVacationChange } = await import('../leave/vacation-notice.service')
+    await recordVacationChange(tenantId, record.employee_id, record.date.getUTCFullYear(), data.compensateDays ?? 1, data.resolvedBy)
   } else {
     // ตั้งใจมาทำ — ให้วันชดเชยเพิ่ม เหมือนกลไกวันหยุดนักขัตฤกษ์ — จงใจไม่ส่ง leaveType
     // (คงเป็น COMPENSATE เสมอ) เพราะกรณีนี้คือ "มาทำงานทั้งที่จองวันหยุดตัวเองไว้"

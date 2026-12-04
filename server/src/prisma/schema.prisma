@@ -1185,6 +1185,21 @@ model VacationGrantLog {
   @@map("vacation_grant_logs")
 }
 
+// แจ้งในแอปพนักงานครั้งเดียวเมื่อแอดมินเพิ่มวันพักร้อนให้ — seen_at = กดรับทราบแล้ว
+model VacationNotice {
+  id          String    @id @default(uuid())
+  tenant_id   String
+  employee_id String
+  year        Int
+  days        Float
+  created_by  String?
+  created_at  DateTime  @default(now())
+  seen_at     DateTime?
+
+  @@index([tenant_id, employee_id, seen_at])
+  @@map("vacation_notices")
+}
+
 enum VacationGrantSource {
   UNDER_QUOTA_BONUS // ข้อ 2 — หยุดไม่ครบโควต้า/เดือน
   ANNUAL_RESET // ข้อ 8 — reset ประจำปี 1 ม.ค.

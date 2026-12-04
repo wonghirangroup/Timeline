@@ -1,5 +1,6 @@
 // server/src/modules/leave/leave-balance.service.ts
 import { prisma } from '../../common/utils/prisma'
+import { recordVacationChange } from './vacation-notice.service'
 
 export async function listLeaveBalances(tenantId: string, filters: {
   employeeId?: string
@@ -28,25 +29,30 @@ type LeaveTypeEnum = 'SICK' | 'PERSONAL' | 'VACATION' | 'MATERNITY' | 'COMPENSAT
 export async function upsertLeaveBalance(
   tenantId: string,
   data: { employee_id: string; leave_type: LeaveTypeEnum; year: number; total_days: number; custom_type_id?: string | null },
+  actorUserId?: string, // แอดมินที่แก้ — ใช้สร้างรายการแจ้งพนักงานเมื่อพักร้อนเพิ่ม
 ) {
   const custom_type_id = data.leave_type === 'OTHER' ? (data.custom_type_id ?? null) : null
   const existing = await prisma.leaveBalance.findFirst({
     where: { employee_id: data.employee_id, leave_type: data.leave_type, custom_type_id, year: data.year },
   })
-  if (existing) {
-    return prisma.leaveBalance.update({ where: { id: existing.id }, data: { total_days: data.total_days } })
+  const saved = existing
+    ? await prisma.leaveBalance.update({ where: { id: existing.id }, data: { total_days: data.total_days } })
+    : await prisma.leaveBalance.create({
+        data: { tenant_id: tenantId, employee_id: data.employee_id, leave_type: data.leave_type, custom_type_id, year: data.year, total_days: data.total_days },
+      })
+  if (data.leave_type === 'VACATION') {
+    await recordVacationChange(tenantId, data.employee_id, data.year, data.total_days - (existing?.total_days ?? 0), actorUserId)
   }
-  return prisma.leaveBalance.create({
-    data: { tenant_id: tenantId, employee_id: data.employee_id, leave_type: data.leave_type, custom_type_id, year: data.year, total_days: data.total_days },
-  })
+  return saved
 }
 
 // batch upsert — ใช้สำหรับ apply default / seniority ให้หลายคนพร้อมกัน
 export async function batchUpsertLeaveBalances(
   tenantId: string,
   items: { employee_id: string; leave_type: LeaveTypeEnum; year: number; total_days: number; custom_type_id?: string | null }[],
+  actorUserId?: string,
 ) {
-  for (const item of items) await upsertLeaveBalance(tenantId, item)
+  for (const item of items) await upsertLeaveBalance(tenantId, item, actorUserId)
   return { count: items.length }
 }
 
