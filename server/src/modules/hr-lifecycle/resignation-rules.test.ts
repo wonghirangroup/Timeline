@@ -1,5 +1,26 @@
 import { describe, it, expect } from 'vitest'
-import { isResignationEffective } from './resignation-rules'
+import { isResignationEffective, canSubmitResignation } from './resignation-rules'
+
+describe('canSubmitResignation', () => {
+  it('ไม่เคยยื่น → ยื่นได้', () => {
+    expect(canSubmitResignation(null, 'ACTIVE')).toBe(true)
+  })
+  it('ถูกปฏิเสธ → ยื่นใหม่ได้', () => {
+    expect(canSubmitResignation({ status: 'REJECTED', applied_at: null }, 'ACTIVE')).toBe(true)
+  })
+  it('รออนุมัติ → ยื่นซ้ำไม่ได้', () => {
+    expect(canSubmitResignation({ status: 'PENDING', applied_at: null }, 'ACTIVE')).toBe(false)
+  })
+  it('อนุมัติแล้วยังไม่ถึงวันมีผล → ยื่นซ้ำไม่ได้', () => {
+    expect(canSubmitResignation({ status: 'APPROVED', applied_at: null }, 'ACTIVE')).toBe(false)
+  })
+  it('เคยลาออกแล้วกลับมา ACTIVE → ยื่นได้', () => {
+    expect(canSubmitResignation({ status: 'APPROVED', applied_at: new Date() }, 'ACTIVE')).toBe(true)
+  })
+  it('ลาออกมีผลแล้วและยังเป็นลาออก → ยื่นไม่ได้', () => {
+    expect(canSubmitResignation({ status: 'APPROVED', applied_at: new Date() }, 'RESIGNED')).toBe(false)
+  })
+})
 
 describe('isResignationEffective', () => {
   it('วันทำงานสุดท้ายยังไม่ถึง → ยังไม่มีผล', () => {

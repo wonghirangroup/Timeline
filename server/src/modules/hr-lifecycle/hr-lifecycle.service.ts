@@ -1,7 +1,7 @@
 // server/src/modules/hr-lifecycle/hr-lifecycle.service.ts
 // HR lifecycle add-ons (Tier A): เอกสารพนักงาน / ทดลองงาน / หนังสือเตือน / ลาออก
 // แต่ละอันเป็น feature ที่ Super Admin เปิด/ปิดต่อ tenant ได้ (ดู common/utils/features.ts)
-import { isResignationEffective } from './resignation-rules'
+import { isResignationEffective, canSubmitResignation } from './resignation-rules'
 import { bangkokDateStr } from '../../common/utils/time'
 import { prisma } from '../../common/utils/prisma'
 import { nextRequestNo } from '../../common/utils/requestNo'
@@ -202,14 +202,20 @@ export async function listResignations(tenantId: string, filters: { status?: str
   })
 }
 
-// LIFF: พนักงานยื่นลาออก (กันยื่นซ้ำถ้ามี PENDING ค้าง)
+async function latestResignationWithEligibility(tenantId: string, employeeId: string) {
+  const [latest, emp] = await Promise.all([
+    prisma.resignationRequest.findFirst({ where: { tenant_id: tenantId, employee_id: employeeId }, orderBy: { created_at: 'desc' } }),
+    prisma.employee.findFirst({ where: { id: employeeId, tenant_id: tenantId, deleted_at: null }, select: { status: true } }),
+  ])
+  return { latest, canSubmit: canSubmitResignation(latest, emp?.status) }
+}
+
+// LIFF: พนักงานยื่นลาออก (กันยื่นซ้ำถ้ามี PENDING ค้าง หรืออนุมัติแล้วรอมีผล)
 export async function createResignation(tenantId: string, data: {
   employee_id: string; reason?: string | null; last_working_date: string
 }) {
-  const existing = await prisma.resignationRequest.findFirst({
-    where: { tenant_id: tenantId, employee_id: data.employee_id, status: 'PENDING' },
-  })
-  if (existing) throw new Error('ALREADY_PENDING')
+  const { latest, canSubmit } = await latestResignationWithEligibility(tenantId, data.employee_id)
+  if (!canSubmit) throw new Error(latest?.status === 'APPROVED' ? 'ALREADY_APPROVED' : 'ALREADY_PENDING')
   return prisma.resignationRequest.create({
     data: {
       tenant_id: tenantId, request_no: await nextRequestNo(tenantId, 'RS'), employee_id: data.employee_id,
@@ -219,10 +225,8 @@ export async function createResignation(tenantId: string, data: {
 }
 
 export async function getOwnResignation(tenantId: string, employeeId: string) {
-  return prisma.resignationRequest.findFirst({
-    where: { tenant_id: tenantId, employee_id: employeeId },
-    orderBy: { created_at: 'desc' },
-  })
+  const { latest, canSubmit } = await latestResignationWithEligibility(tenantId, employeeId)
+  return latest ? { ...latest, can_resubmit: canSubmit } : null
 }
 
 // แอดมินอนุมัติ — สถานะ RESIGNED มีผล "หลังวันทำงานสุดท้าย" (feedback 2026-10-14: เดิมเปลี่ยนทันที ทำให้พนักงาน

@@ -240,7 +240,8 @@ export async function hrLifecycleRoutes(app: FastifyInstance) {
       })
       return reply.code(201).send(ok({ id: r.id, request_no: r.request_no }, 'ยื่นคำขอลาออกแล้ว รอผู้ดูแลอนุมัติ'))
     } catch (e: any) {
-      return reply.code(e.message === 'ALREADY_PENDING' ? 409 : 400).send(fail(e.message, e.message === 'ALREADY_PENDING' ? 'มีคำขอลาออกที่รออนุมัติอยู่แล้ว' : 'ยื่นไม่สำเร็จ'))
+      const msg: Record<string, string> = { ALREADY_PENDING: 'มีคำขอลาออกที่รออนุมัติอยู่แล้ว', ALREADY_APPROVED: 'คำขอลาออกได้รับอนุมัติแล้ว หากต้องการเปลี่ยนแปลงกรุณาติดต่อผู้ดูแล' }
+      return reply.code(msg[e.message] ? 409 : 400).send(fail(e.message, msg[e.message] ?? 'ยื่นไม่สำเร็จ'))
     }
   })
 

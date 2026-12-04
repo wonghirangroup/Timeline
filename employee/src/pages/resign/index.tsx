@@ -1,7 +1,7 @@
 // employee/src/pages/resign/index.tsx — ยื่นลาออกผ่าน LIFF
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, DoorOpen, CheckCircle2, Clock } from 'lucide-react'
+import { ChevronLeft, DoorOpen, CheckCircle2, XCircle, Clock } from 'lucide-react'
 import { PageLoader } from '../../components/ui'
 import { COLOR } from '../../components/ui/tokens'
 import { api } from '../../lib/axios'
@@ -18,6 +18,7 @@ export default function ResignPage() {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [again, setAgain] = useState(false) // กด "ยื่นคำขอใหม่" จากหน้าผลคำขอเดิม
 
   // api instance มี baseURL = .../api/v1 อยู่แล้ว — /api/v1 ในเส้นทางข้างล่างซ้ำ
   // ทำให้ 404 ทุกครั้ง (feedback 2026-09-14, เจอจาก console error จริง)
@@ -34,6 +35,7 @@ export default function ResignPage() {
       await api.post('/employee/resignation', { employee_id: employee.id, last_working_date: lastDay, reason: reason || null })
       const r = await api.get('/employee/resignation', { params: { employee_id: employee.id } })
       setExisting(r.data.data)
+      setAgain(false); setLastDay(''); setReason('')
     } catch (e: any) {
       setErr(e?.response?.data?.error?.message ?? 'ยื่นไม่สำเร็จ')
     } finally { setBusy(false) }
@@ -42,7 +44,8 @@ export default function ResignPage() {
   if (!employee || existing === undefined) return <PageLoader title="กำลังโหลด…" />
 
   const pending = existing && existing.status === 'PENDING'
-  const decided = existing && existing.status !== 'PENDING'
+  const decided = existing && existing.status !== 'PENDING' && !again
+  const showForm = !existing || again
 
   return (
     <div className="page-container" style={{ maxWidth: 430, margin: '0 auto' }}>
@@ -61,7 +64,9 @@ export default function ResignPage() {
         )}
         {decided && (
           <div style={{ background: '#fff', border: `1px solid ${existing.status === 'APPROVED' ? '#86efac' : '#fca5a5'}`, borderRadius: 14, padding: 18, textAlign: 'center' }}>
-            <CheckCircle2 size={36} color={existing.status === 'APPROVED' ? '#16a34a' : '#dc2626'} style={{ marginBottom: 10 }} />
+            {existing.status === 'APPROVED'
+              ? <CheckCircle2 size={36} color="#16a34a" style={{ marginBottom: 10 }} />
+              : <XCircle size={36} color="#dc2626" style={{ marginBottom: 10 }} />}
             <div style={{ fontWeight: 800, fontSize: '0.95rem', color: COLOR.textPrimary }}>
               {existing.status === 'APPROVED' ? 'อนุมัติการลาออกแล้ว' : 'คำขอถูกปฏิเสธ'}
             </div>
@@ -71,7 +76,14 @@ export default function ResignPage() {
           </div>
         )}
 
-        {!pending && !decided && (
+        {decided && existing.can_resubmit && (
+          <button onClick={() => { setErr(''); setAgain(true) }}
+            style={{ marginTop: 14, width: '100%', minHeight: 48, borderRadius: 14, border: '1.5px solid #dc2626', background: '#fff', color: '#dc2626', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', fontFamily: 'inherit' }}>
+            ยื่นคำขอใหม่
+          </button>
+        )}
+
+        {showForm && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
               <div style={{ width: 40, height: 40, borderRadius: 12, background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626' }}><DoorOpen size={20} /></div>
