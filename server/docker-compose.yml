@@ -38,6 +38,12 @@ services:
       # ส่งอีเมล OTP ลืมรหัสผ่าน (Resend) — ตั้งค่าใน .env บน VPS ไม่ต้อง commit
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      # บอท "ถามวิธีใช้" — ไม่ใส่ key = ปุ่มไม่ขึ้น
+      HELP_BOT_PROVIDER: ${HELP_BOT_PROVIDER:-gemini}
+      HELP_BOT_MODEL: ${HELP_BOT_MODEL:-}
+      HELP_BOT_DAILY_LIMIT: ${HELP_BOT_DAILY_LIMIT:-100}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # ซิงค์ระบบเก่า (Firebase) รายวัน — path ในคอนเทนเนอร์ตรงกับที่ volume mount
       # ไว้ด้านล่าง (ไฟล์จริงอยู่นอก git บน VPS เหมือน .env — ห้าม commit)
       FIREBASE_SERVICE_ACCOUNT_PATH: /app/firebase-service-account.json

@@ -2,6 +2,7 @@
 // หน้า "วิธีการใช้งาน" — คู่มือแอดมินในแอป: หมวดซ้าย · ค้นหาหัวข้อ · ภาพหน้าจอพร้อมวงเลขชี้ปุ่ม
 // พิมพ์ได้ 2 แบบ: "เฉพาะหมวดนี้" / "ทั้งเล่ม" (ใช้ระบบพิมพ์ของเบราว์เซอร์ → บันทึกเป็น PDF) — เนื้อหาอยู่ใน content.ts
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { BookOpen, Search, Printer, FileDown, Info, Lightbulb, AlertTriangle, ZoomIn, X, ChevronRight } from 'lucide-react'
 import { useIsMobile } from '../../hooks/useIsMobile'
@@ -106,6 +107,17 @@ export default function ManualPage() {
 
   const cat: Category = MANUAL.find(c => c.id === catId) ?? MANUAL[0]
   const q = query.trim().toLowerCase()
+
+  // เปิดตรงหัวข้อจากลิงก์ /manual?topic=<id> (บอทถามวิธีใช้ส่งมา)
+  const [params] = useSearchParams()
+  const wanted = params.get('topic')
+  useEffect(() => {
+    const owner = wanted ? MANUAL.find(c => c.topics.some(t => t.id === wanted)) : undefined
+    if (!owner || !wanted) return
+    setCatId(owner.id); setQuery('')
+    const t = setTimeout(() => document.getElementById(`topic-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+    return () => clearTimeout(t)
+  }, [wanted])
 
   // ผลค้นหาข้ามทุกหมวด
   const results = useMemo(() => {

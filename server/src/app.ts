@@ -48,6 +48,7 @@ import { platformSettingsRoutes, platformSettingsPublicRoutes } from './modules/
 import { loginAdsRoutes, loginAdsPublicRoutes } from './modules/login-ads/login-ads.route'
 import { startFirebaseSyncCron } from './jobs/firebase-sync.job'
 import { startLeaveAccrualCron } from './jobs/leave-accrual.job'
+import { helpBotRoutes } from './modules/help-bot/help-bot.route'
 import { registerAdminActivityLog, startAdminActivityCleanupCron } from './common/utils/adminActivity'
 import { startVacationPolicyCron } from './jobs/vacation-policy.job'
 import { startResignationEffectiveCron } from './jobs/resignation-effective.job'
@@ -137,6 +138,7 @@ app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOStrin
 
 // ── Routes ────────────────────────────────────────────────────────
 app.register(authRoutes,         { prefix: '/api/v1/auth' })
+app.register(helpBotRoutes,      { prefix: '/api/v1' })              // บอทถามวิธีใช้ (แอดมิน)
 app.register(tenantRoutes,       { prefix: '/api/v1/super-admin' })  // SUPER_ADMIN
 app.register(branchRoutes,       { prefix: '/api/v1/admin' })        // ADMIN
 app.register(employeeRoutes,     { prefix: '/api/v1/admin' })        // ADMIN

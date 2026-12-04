@@ -114,6 +114,8 @@ const features = ['employee', 'branch', 'attendance', 'leave', 'ot', 'report', '
 
 function route(method, path, q) {
   const p = path.replace('/api/v1', '')
+  if (p === '/admin/help-bot/status') return { enabled: true }
+  if (p === '/admin/help-bot/ask') return { answer: '1. ไปที่เมนู **พนักงาน**\n2. กด **เพิ่มพนักงาน**\n3. กรอกข้อมูลแล้วกด **บันทึก**', topics: [{ id: 'help-bot', title: 'ตัวอย่างหัวข้อคู่มือ' }] }
   if (method !== 'GET') return { id: 'x' }
   if (p === '/auth/me') return { id: 'u1', role: 'ADMIN', email: 'demo@example.com', first_name: 'ผู้ดูแลระบบ', last_name: '(ตัวอย่าง)', tenant_id: 'demo-tenant', is_root_admin: true, enabled_features: null, permissions: null }
   if (p === '/admin/plan-usage') return { employees: { used: employees.length, limit: 100 }, branches: { used: branches.length, limit: 10 }, groups: { used: 1, limit: 5 }, plan: 'PRO' }

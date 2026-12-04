@@ -54,6 +54,7 @@ export function registerAdminActivityLog(app: FastifyInstance) {
       const method = String(req.method).toUpperCase()
       if (!WRITE_METHODS.has(method)) return
       if (!TRACKED.some(p => path.startsWith(p))) return
+      if (path.startsWith('/api/v1/admin/help-bot/')) return   // ถามวิธีใช้ ไม่ได้เปลี่ยนข้อมูล และไม่เก็บคำถาม
       if (!req.userId) return   // ไม่ผ่านการยืนยันตัวตน = ไม่ใช่การกดของแอดมินคนไหน
 
       const a = await actorOf(req.userId, req.userRole)

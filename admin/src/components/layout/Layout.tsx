@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/axios'
 import { useAuthStore } from '../../stores/authStore'
 import ForcedPasswordChange from './ForcedPasswordChange'
+import HelpBot from '../shared/HelpBot'
 
 // ── Sync enabled_features + permissions แบบเกือบ real-time ──────────────────
 // ปกติ enabledFeatures/permissions มาจาก login ครั้งเดียว — ถ้า Super Admin ปิด
@@ -116,7 +117,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {!isMobile && <div className="no-print"><Footer /></div>}
       </div>
 
-      {mustChangePassword && <ForcedPasswordChange />}
+      {mustChangePassword ? <ForcedPasswordChange /> : <HelpBot />}
     </div>
   )
 }

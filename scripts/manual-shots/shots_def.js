@@ -31,6 +31,21 @@ module.exports = [
       { text: 'เข้างานปกติ', tag: 'button', n: 4, card: true },
       { text: 'รายชื่อวันนี้', tag: 'span', n: 5, pad: 8, side: 'tr' },
     ] },
+  { id: 'help-bot', path: 'dashboard',
+    setup: async (page, { sleep }) => {
+      await page.waitForSelector('button[aria-label="ถามวิธีใช้"]')
+      await page.click('button[aria-label="ถามวิธีใช้"]')
+      await page.waitForSelector('input[aria-label="คำถาม"]')
+      await page.type('input[aria-label="คำถาม"]', 'เพิ่มพนักงานใหม่ต้องทำยังไง')
+      await page.click('button[aria-label="ส่งคำถาม"]')
+      await sleep(900)
+    },
+    clip: { x: 900, y: 240, width: 540, height: 660 }, w: 1440, h: 900,
+    marks: [
+      { selector: 'input[aria-label="คำถาม"]', n: 1, side: 'l' },
+      { selector: 'button[aria-label="ส่งคำถาม"]', n: 2, side: 'tr' },
+      { text: 'ตัวอย่างหัวข้อคู่มือ', tag: 'button', n: 3, side: 'l' },
+    ] },
   { id: 'navigation', path: 'dashboard',
     marks: [
       { text: 'ภาพรวม', tag: 'a, button', within: 'aside, nav', n: 1 },
