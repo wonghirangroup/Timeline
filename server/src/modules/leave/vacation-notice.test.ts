@@ -1,5 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { planNoticeChange } from './vacation-notice.service'
+import { planNoticeChange, summarizeNotices } from './vacation-notice.service'
+
+describe('summarizeNotices', () => {
+  const bal = [{ year: 2027, total_days: 8, used_days: 1 }]
+
+  it('ตั้งปีใหม่ → แสดงสิทธิ์ทั้งปีจากโควต้าจริง', () => {
+    expect(summarizeNotices([{ id: 'a', year: 2027, days: 7, kind: 'ANNUAL' }, { id: 'b', year: 2027, days: 1, kind: 'ADD' }], bal))
+      .toEqual([{ year: 2027, kind: 'ANNUAL', days: 8, remaining: 7 }])
+  })
+
+  it('แอดมินเพิ่มอย่างเดียว → แสดงจำนวนที่เพิ่ม', () => {
+    expect(summarizeNotices([{ id: 'a', year: 2027, days: 1, kind: 'ADD' }, { id: 'b', year: 2027, days: 0.5, kind: 'ADD' }], bal))
+      .toEqual([{ year: 2027, kind: 'ADD', days: 1.5, remaining: 7 }])
+  })
+})
 
 describe('planNoticeChange', () => {
   it('เพิ่มวัน → สร้างรายการแจ้งใหม่', () => {

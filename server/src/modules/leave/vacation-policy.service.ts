@@ -5,7 +5,7 @@
 //
 // รูปแบบไฟล์: pure resolver (…FromChain, ไม่แตะ DB — unit test ได้ตรงๆ) + loader (ต่อ DB)
 // ตามแบบ group.service.ts เดิม
-import { recordVacationChange } from './vacation-notice.service'
+import { recordVacationChange, recordAnnualVacationNotice } from './vacation-notice.service'
 import { MonthlyCapError } from './monthly-cap'
 import { prisma } from '../../common/utils/prisma'
 import { bangkokToday } from '../../common/utils/time'
@@ -413,7 +413,8 @@ export async function runVacationAnnualReset(tenantId: string, year: number) {
     const elig = isVacationEligible(e, asOf)
     if (!elig.eligible) { skipped++; continue }
     const entitlement = resolveVacationEntitlementFromChain(e, asOf)
-    await writeVacationGrant(tenantId, e.id, year, `${year}`, 'ANNUAL_RESET', { setTotal: entitlement, note: `reset ประจำปี ${year} ตามอายุงาน ${elig.years} ปี` })
+    const written = await writeVacationGrant(tenantId, e.id, year, `${year}`, 'ANNUAL_RESET', { setTotal: entitlement, note: `reset ประจำปี ${year} ตามอายุงาน ${elig.years} ปี` })
+    if (written) await recordAnnualVacationNotice(tenantId, e.id, year, entitlement)
     reset++
   }
   return { year, reset, skipped }

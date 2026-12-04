@@ -1192,6 +1192,7 @@ model VacationNotice {
   employee_id String
   year        Int
   days        Float
+  kind        String    @default("ADD") // ADD = แอดมินเพิ่มให้ · ANNUAL = ตั้งปีใหม่ตามอายุงาน
   created_by  String?
   created_at  DateTime  @default(now())
   seen_at     DateTime?
