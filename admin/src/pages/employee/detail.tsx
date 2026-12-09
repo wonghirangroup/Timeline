@@ -84,14 +84,16 @@ function buildLeaveByDate(leaveRecords: any[]): Map<string, string> {
     if (l.status !== 'APPROVED') continue
     const bracket = String(l.reason ?? '').match(/^\[(.+?)\]/)?.[1]
     const label = bracket ?? LEAVE_TYPE_LABEL[l.leave_type] ?? l.leave_type
-    const start = new Date((l.start_date ?? '').slice(0, 10) + 'T00:00:00')
-    const end   = new Date((l.end_date   ?? '').slice(0, 10) + 'T00:00:00')
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      // ข้ามเสาร์-อาทิตย์ — countDays() ตอนขอลา (employee/leave/index.tsx) ไม่นับ
-      // วันหยุดสุดสัปดาห์เข้าจำนวนวันลาอยู่แล้ว การ label ทับให้เป็น "ลากิจ" บนวันหยุด
-      // ที่ทับช่วงวันลาพอดี (เช่น ลาศุกร์-จันทร์) จะผิดจากที่ user เห็นจริง
-      if (d.getDay() === 0 || d.getDay() === 6) continue
-      m.set(d.toISOString().slice(0, 10), label)
+    // คิดวันแบบ UTC ล้วน — เดิมสร้างเที่ยงคืนเวลาไทยแล้วแปลง toISOString ทำให้วันลาแสดงก่อนจริง 1 วัน
+    const startKey = (l.start_date ?? '').slice(0, 10)
+    const endKey   = (l.end_date   ?? '').slice(0, 10)
+    const end = new Date(endKey + 'T00:00:00Z')
+    for (let d = new Date(startKey + 'T00:00:00Z'); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+      const key = d.toISOString().slice(0, 10)
+      // ข้ามเฉพาะเสาร์-อาทิตย์ที่คั่นกลางใบลาหลายวัน (เช่น ลาศุกร์-จันทร์) ใบลาที่เริ่ม/จบ/ลงวันเสาร์อาทิตย์เองต้องแสดง (เกณฑ์เดียวกับหน้ารายงาน)
+      const weekend = d.getUTCDay() === 0 || d.getUTCDay() === 6
+      if (weekend && key !== startKey && key !== endKey) continue
+      m.set(key, label)
     }
   }
   return m

@@ -53,7 +53,8 @@ function resolveRange(preset: RangePreset, customMonth: string): { startDate: st
   const endDate = isoDate(today)
   if (preset === 'custom') {
     const [y, m] = customMonth.split('-').map(Number)
-    return { startDate: `${customMonth}-01`, endDate: isoDate(new Date(y, m, 0)) }
+    // ห้ามใช้ isoDate กับเที่ยงคืนเวลาไทย — จะได้วันก่อนสิ้นเดือน
+    return { startDate: `${customMonth}-01`, endDate: `${customMonth}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}` }
   }
   const start = new Date(today)
   if (preset === 'today') { /* ช่วงเดียวกับ endDate */ }

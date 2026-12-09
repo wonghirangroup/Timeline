@@ -97,8 +97,11 @@ function buildLeaveByDate(recs: LeaveRecord[]): Map<string, { label: string; off
     const start = new Date(l.start_date.slice(0, 10) + 'T00:00:00')
     const end   = new Date(l.end_date.slice(0, 10) + 'T00:00:00')
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      if (d.getDay() === 0 || d.getDay() === 6) continue
-      m.set(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, { label, off })
+      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      // ข้ามเฉพาะเสาร์-อาทิตย์ที่คั่นกลางใบลาหลายวัน — ใบลาที่เริ่ม/จบ/ลงวันเสาร์อาทิตย์เองต้องแสดง
+      const weekend = d.getDay() === 0 || d.getDay() === 6
+      if (weekend && key !== l.start_date.slice(0, 10) && key !== l.end_date.slice(0, 10)) continue
+      m.set(key, { label, off })
     }
   }
   return m
