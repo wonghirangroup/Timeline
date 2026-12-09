@@ -21,6 +21,9 @@ describe('parseAnswer', () => {
   it('แยกบรรทัด TOPICS และกรองรหัสที่ไม่มีจริง', () => {
     expect(parseAnswer(`กดปุ่มนี้\nTOPICS: ${id}, ไม่มีจริง`)).toEqual({ answer: 'กดปุ่มนี้', topics: [TOPICS[0]] })
   })
+  it('รหัสหัวข้อที่หลุดในคำตอบ → แทนด้วยชื่อหัวข้อ ส่วนวงเล็บอื่นคงเดิม', () => {
+    expect(parseAnswer(`ดูที่ [${id}] และ [abc-xyz]`).answer).toBe(`ดูที่ ${TOPICS[0].title} และ [abc-xyz]`)
+  })
   it('ไม่มีบรรทัด TOPICS → ใช้ข้อความทั้งหมด', () => {
     expect(parseAnswer('ไม่พบในคู่มือ')).toEqual({ answer: 'ไม่พบในคู่มือ', topics: [] })
   })
@@ -56,6 +59,22 @@ describe('askHelpBot (gemini จำลอง)', () => {
     expect(url).not.toContain('test-key')
     expect(init.headers['x-goog-api-key']).toBe('test-key')
     expect(JSON.parse(init.body).contents.map((c: any) => c.role)).toEqual(['user', 'model', 'user'])
+  })
+  it('สะดุดชั่วคราว (503) → ลองใหม่แล้วได้คำตอบ', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, statusText: 'Busy', json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'ได้แล้ว' }] } }] }) })
+    vi.stubGlobal('fetch', fetchMock)
+    expect((await askHelpBot('ถาม')).answer).toBe('ได้แล้ว')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('key ผิด (400) → ไม่ลองซ้ำ', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 400, statusText: 'Bad', json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(askHelpBot('ถาม')).rejects.toThrow('GEMINI_400')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
   it('ผู้ให้บริการตอบ error → โยน error', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key')

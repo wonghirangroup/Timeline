@@ -37,7 +37,8 @@ export async function helpBotRoutes(app: FastifyInstance) {
       return ok(await askHelpBot(req.body.question.trim(), req.body.history ?? []))
     } catch (e: any) {
       // ห้ามส่ง 401 ของผู้ให้บริการกลับไป — แอดมินจะถูกเด้งออกจากระบบ
-      req.log.error({ err: String(e?.message ?? e).slice(0, 300) }, '[help-bot] ถามไม่สำเร็จ')
+      // ใช้ console เพราะ Fastify logger ปิดอยู่บน production (บันทึกเฉพาะสาเหตุ ไม่บันทึกคำถาม)
+      console.error('[help-bot] ถามไม่สำเร็จ:', String(e?.message ?? e).slice(0, 300))
       return reply.code(502).send(fail('BOT_UNAVAILABLE', 'บอทตอบไม่ได้ชั่วคราว ลองใหม่อีกครั้ง หรือดูที่เมนูวิธีการใช้งาน'))
     }
   })

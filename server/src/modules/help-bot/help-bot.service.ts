@@ -16,6 +16,7 @@ const SYSTEM_PROMPT = `คุณคือผู้ช่วยตอบวิธ
 - ตอบภาษาไทย สั้น ตรงคำถาม ถ้าเป็นขั้นตอนให้เรียงเลขข้อ ชื่อปุ่ม/เมนูให้ครอบด้วย **ตัวหนา**
 - คุณมองไม่เห็นข้อมูลจริงของบริษัท ถ้าถูกถามข้อมูลรายคน (เช่น วันลาคงเหลือของใคร) ให้บอกว่าตอบไม่ได้ แล้วบอกว่าดูได้ที่หน้าไหน
 - ไม่ตอบเรื่องที่ไม่เกี่ยวกับการใช้ระบบนี้
+- ห้ามเขียนรหัสหัวข้อ (ในวงเล็บเหลี่ยม) ในเนื้อคำตอบ และไม่ต้องเติมหมายเหตุเรื่องที่ผู้ใช้ไม่ได้ถาม
 - บรรทัดสุดท้ายของคำตอบเขียนว่า TOPICS: ตามด้วยรหัสหัวข้อที่ใช้ตอบ (ในวงเล็บเหลี่ยมของคู่มือ) ไม่เกิน 3 รหัส คั่นด้วยจุลภาค ถ้าไม่มีให้เขียน TOPICS: -
 
 ===== คู่มือ =====
@@ -24,7 +25,10 @@ ${KNOWLEDGE}`
 // ── ฟังก์ชันล้วน (ทดสอบได้) ─────────────────────────────────────────────
 export function parseAnswer(raw: string): HelpAnswer {
   const m = raw.match(/\n?\s*\**TOPICS\**\s*:\s*([^\n]*)\s*$/i)
-  const answer = (m ? raw.slice(0, m.index) : raw).trim()
+  // บางครั้งโมเดลเขียนรหัสหัวข้อ เช่น [ot] ในเนื้อคำตอบ → แทนด้วยชื่อหัวข้อ
+  const answer = (m ? raw.slice(0, m.index) : raw)
+    .replace(/\[([a-z0-9-]+)\]/g, (all, id) => TOPICS.find(t => t.id === id)?.title ?? all)
+    .trim()
   const ids = m ? m[1].split(',').map(s => s.replace(/[[\]\s*]/g, '')) : []
   const topics = [...new Set(ids)].flatMap(id => TOPICS.find(t => t.id === id) ?? []).slice(0, 3)
   return { answer, topics }
@@ -69,13 +73,29 @@ async function askGemini(apiKey: string, model: string, turns: ChatTurn[]): Prom
       contents: turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.text }] })),
       generationConfig: { maxOutputTokens: 4096 },
     }),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(20_000),
   })
   const body: any = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`GEMINI_${res.status}: ${body?.error?.message ?? res.statusText}`)
   const text = (body?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('').trim()
   if (!text) throw new Error(`GEMINI_EMPTY: ${body?.candidates?.[0]?.finishReason ?? body?.promptFeedback?.blockReason ?? 'unknown'}`)
   return text
+}
+
+// ผู้ให้บริการสะดุดชั่วคราว (คิวเต็ม/ล่มสั้นๆ/หมดเวลา) → ลองใหม่อีกครั้งเดียว · key ผิดหรือคำขอผิดไม่ลองซ้ำ
+export function isTransient(e: any): boolean {
+  return /^GEMINI_(429|500|502|503|504)/.test(String(e?.message)) || e?.name === 'TimeoutError' || e?.message === 'fetch failed'
+}
+
+async function askGeminiWithRetry(apiKey: string, model: string, turns: ChatTurn[], waitMs = 1500): Promise<string> {
+  try {
+    return await askGemini(apiKey, model, turns)
+  } catch (e: any) {
+    if (!isTransient(e)) throw e
+    console.warn('[help-bot] ลองใหม่หลังสะดุด:', String(e.message).slice(0, 200))
+    await new Promise(r => setTimeout(r, waitMs))
+    return askGemini(apiKey, model, turns)
+  }
 }
 
 async function askClaude(apiKey: string, model: string, turns: ChatTurn[]): Promise<string> {
@@ -101,6 +121,6 @@ export async function askHelpBot(question: string, history: ChatTurn[] = []): Pr
   const { provider, apiKey, model, enabled } = providerConfig()
   if (!enabled) throw new Error('NOT_CONFIGURED')
   const turns: ChatTurn[] = [...trimHistory(history), { role: 'user', text: question }]
-  const raw = provider === 'claude' ? await askClaude(apiKey, model, turns) : await askGemini(apiKey, model, turns)
+  const raw = provider === 'claude' ? await askClaude(apiKey, model, turns) : await askGeminiWithRetry(apiKey, model, turns)
   return parseAnswer(raw)
 }
