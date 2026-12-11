@@ -3,6 +3,7 @@
 // ใช้เป็นข้อมูลดิบให้ HR คิด KPI (ระบบไม่คำนวณคะแนนให้)
 // รวมที่ DB (groupBy) เพื่อไม่ต้องดึง record ทั้งปีมาประมวลผลฝั่ง client
 import { prisma } from '../../common/utils/prisma'
+import { holidayAppliesTo } from '../tenant/holiday.service'
 
 export const LEAVE_BUCKETS = ['SICK', 'PERSONAL', 'VACATION', 'MATERNITY', 'COMPENSATE', 'OTHER'] as const
 export type LeaveBucket = typeof LEAVE_BUCKETS[number]
@@ -27,6 +28,28 @@ export function yearRange(year: number): { start: Date; end: Date } {
   return { start: new Date(`${year}-01-01T00:00:00.000Z`), end: new Date(`${year}-12-31T00:00:00.000Z`) }
 }
 
+/**
+ * จำนวนวันหยุดนักขัตฤกษ์ที่พนักงานคนนี้ได้หยุดจริง:
+ * วันหยุดบริษัทที่ apply กับเขา (สาขา/แผนก/include/exclude) ในปีนั้น
+ * — นับถึงวันนี้เท่านั้น (ยังไม่ถึงวันไม่นับ), ไม่นับก่อนวันเริ่มงาน,
+ * และไม่นับวันที่เขามาทำงานทั้งที่ควรหยุด (workedDates)
+ */
+export function countHolidayDaysOff(
+  holidays: { date: Date; target_branches: unknown; target_departments: unknown; employee_includes: unknown; employee_excludes: unknown }[],
+  employee: { id: string; branch_id: string; department: string | null; hired_at: Date | null },
+  workedDates: Set<string>,
+  todayKey: string,
+): number {
+  const hiredKey = employee.hired_at ? employee.hired_at.toISOString().slice(0, 10) : null
+  const seen = new Set<string>()
+  for (const h of holidays) {
+    const key = h.date.toISOString().slice(0, 10)
+    if (key > todayKey || (hiredKey && key < hiredKey) || workedDates.has(key)) continue
+    if (holidayAppliesTo(h, employee)) seen.add(key)
+  }
+  return seen.size
+}
+
 export interface AnnualReportRow {
   employee_id: string
   employee_code: string
@@ -34,11 +57,11 @@ export interface AnnualReportRow {
   last_name: string
   nickname: string | null
   branch_name: string
-  status: string
   checkin_days: number
   late_count: number
   late_minutes: number
   absent_count: number
+  holiday_days: number
   fine_total: number
   leave_total: number
   leave_by_type: LeaveByType
@@ -56,11 +79,12 @@ export async function getAnnualReport(tenantId: string, opts: {
     where: {
       tenant_id: tenantId,
       deleted_at: null,
+      status: 'ACTIVE', // รายงานนี้แสดงเฉพาะพนักงานที่ยังทำงานอยู่ (ไม่รวมลาออก/ไม่ใช้งาน)
       ...(opts.branchId ? { branch_id: opts.branchId } : {}),
       ...(opts.scopedEmployeeIds ? { id: { in: opts.scopedEmployeeIds } } : {}),
     },
     select: {
-      id: true, employee_code: true, first_name: true, last_name: true, nickname: true, status: true,
+      id: true, employee_code: true, first_name: true, last_name: true, nickname: true, branch_id: true, department: true, hired_at: true,
       branch: { select: { name: true } },
     },
     orderBy: { employee_code: 'asc' },
@@ -71,7 +95,7 @@ export async function getAnnualReport(tenantId: string, opts: {
   const range = { gte: start, lte: end }
   const base = { tenant_id: tenantId, employee_id: { in: ids }, date: range }
 
-  const [all, late, absent, leaves, ots] = await Promise.all([
+  const [all, late, absent, leaves, ots, holidays, workedOnHoliday] = await Promise.all([
     prisma.attendanceRecord.groupBy({ by: ['employee_id'], where: base, _count: { _all: true }, _sum: { fine: true, carried_fine: true } }),
     prisma.attendanceRecord.groupBy({ by: ['employee_id'], where: { ...base, is_late: true }, _count: { _all: true }, _sum: { late_minutes: true } }),
     prisma.attendanceRecord.groupBy({ by: ['employee_id'], where: { ...base, is_absent: true }, _count: { _all: true } }),
@@ -84,7 +108,22 @@ export async function getAnnualReport(tenantId: string, opts: {
       where: { tenant_id: tenantId, employee_id: { in: ids }, status: 'APPROVED', date: range },
       _sum: { hours: true },
     }),
+    prisma.holiday.findMany({
+      where: { tenant_id: tenantId, date: range },
+      select: { date: true, target_branches: true, target_departments: true, employee_includes: true, employee_excludes: true },
+    }),
+    prisma.attendanceRecord.findMany({
+      where: { ...base, worked_on_holiday: true },
+      select: { employee_id: true, date: true },
+    }),
   ])
+  const todayKey = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) // วันนี้ตามเวลาไทย
+  const workedMap = new Map<string, Set<string>>()
+  for (const w of workedOnHoliday) {
+    const set = workedMap.get(w.employee_id) ?? new Set<string>()
+    set.add(w.date.toISOString().slice(0, 10))
+    workedMap.set(w.employee_id, set)
+  }
 
   const allMap = new Map(all.map(r => [r.employee_id, r]))
   const lateMap = new Map(late.map(r => [r.employee_id, r]))
@@ -107,11 +146,11 @@ export async function getAnnualReport(tenantId: string, opts: {
       last_name: e.last_name,
       nickname: e.nickname,
       branch_name: e.branch?.name ?? '',
-      status: e.status,
       checkin_days: a?._count._all ?? 0,
       late_count: lateMap.get(e.id)?._count._all ?? 0,
       late_minutes: lateMap.get(e.id)?._sum.late_minutes ?? 0,
       absent_count: absentMap.get(e.id)?._count._all ?? 0,
+      holiday_days: countHolidayDaysOff(holidays, e, workedMap.get(e.id) ?? new Set(), todayKey),
       fine_total: Number(a?._sum.fine ?? 0) + Number(a?._sum.carried_fine ?? 0),
       leave_total: LEAVE_BUCKETS.reduce((s, k) => s + byType[k], 0),
       leave_by_type: byType,
