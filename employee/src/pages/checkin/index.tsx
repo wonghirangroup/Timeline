@@ -575,6 +575,7 @@ export default function CheckinPage() {
     }).catch(() => {})
   }, [employee?.id, employee?.off_quota_mode])
   const [showScanner,       setShowScanner]       = useState(false)
+  const [gpsBusy,           setGpsBusy]           = useState(false) // กำลังเช็คอิน/เช็คเอาต์ด้วยพิกัด
   const [scanAction,        setScanAction]        = useState<'checkin' | 'checkout'>('checkin')
   const [preview,           setPreview]           = useState<ShiftPreview | null>(null)
   const [shiftWarning,      setShiftWarning]      = useState<{ detected: { name: string; start_time: string }; own: { id: string; name: string; start_time: string } } | null>(null)
@@ -759,9 +760,42 @@ export default function CheckinPage() {
     }
   }, [preview, employee, loadToday])
 
+  // ── เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR (เฉพาะคนที่แอดมินเปิดสิทธิ์ให้) ─────────────────
+  // ส่งพิกัด + ความคลาดเคลื่อน ให้เซิร์ฟเวอร์ตรวจว่าอยู่ในรัศมีสาขา (บังคับทุกโหมด) ไม่ผ่านหน้ายืนยัน QR
+  const handleGps = useCallback(async (action: 'checkin' | 'checkout') => {
+    if (!employee || gpsBusy) return
+    setError(null); setGpsBusy(true)
+    try {
+      const pos = await new Promise<GeolocationPosition>((res, rej) =>
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }),
+      ).catch((e: GeolocationPositionError) => {
+        throw Object.assign(new Error('GEO'), { geoCode: e?.code })
+      })
+      const body = { gps_lat: pos.coords.latitude, gps_lng: pos.coords.longitude, gps_accuracy: pos.coords.accuracy }
+      if (action === 'checkin') {
+        const res = await api.post('/employee/attendance/check-in-gps', body)
+        setCheckinResult(res.data.data)
+      } else {
+        const res = await api.post('/employee/attendance/check-out-gps', body)
+        setCheckoutResult(res.data.data)
+      }
+      await loadToday()
+    } catch (err: any) {
+      if (err?.message === 'GEO') {
+        setError(err.geoCode === 1
+          ? 'ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง — เปิด Location และอนุญาตให้ LINE เข้าถึงตำแหน่งแบบแม่นยำ แล้วลองใหม่'
+          : 'หาตำแหน่งไม่เจอ — ออกมาที่โล่ง เปิด GPS แล้วลองใหม่')
+      } else {
+        setError(err?.response?.data?.error?.message ?? 'เช็คด้วยพิกัดไม่สำเร็จ — ลองใหม่อีกครั้ง')
+      }
+    } finally {
+      setGpsBusy(false)
+    }
+  }, [employee, gpsBusy, loadToday])
+
   if (!employee) return <PageLoader />
 
-  const busy = showScanner || !!preview
+  const busy = showScanner || !!preview || gpsBusy
 
   return (
     <div className="page-container ci-page" style={{ maxWidth: 430, margin: '0 auto', position: 'relative', overflow: 'hidden', background: '#EAF4FF url(/checkin/bg.webp) center top / cover no-repeat' }}>
@@ -879,6 +913,14 @@ export default function CheckinPage() {
               </button>
             )
           })()}
+
+          {employee.gps_checkin_enabled && !allCheckedOut && (
+            <button type="button" onClick={() => handleGps(hasOpenRecord ? 'checkout' : 'checkin')} disabled={busy}
+              style={{ marginTop: 4, padding: '10px 18px', borderRadius: 14, border: '1.5px solid #86efac', background: '#F0FDF4', color: '#15803d', fontWeight: 700, fontSize: '0.88rem', fontFamily: 'inherit', cursor: busy ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 7, opacity: busy ? 0.6 : 1 }}>
+              {gpsBusy ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />}
+              {gpsBusy ? 'กำลังหาตำแหน่ง…' : `สแกนไม่ได้? ${hasOpenRecord ? 'เช็คเอาต์' : 'เช็คอิน'}ด้วยพิกัด`}
+            </button>
+          )}
 
           {!error && (
             <div style={{ fontSize: '1rem', color: '#374151', textAlign: 'center', lineHeight: 1.65, whiteSpace: 'pre-line', fontWeight: 500 }}>

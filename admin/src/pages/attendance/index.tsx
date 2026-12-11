@@ -50,7 +50,7 @@ interface ApiRecord {
   date: string
   check_in_at:    string | null
   check_out_at:   string | null
-  check_in_method: 'LIFF' | 'QR' | 'ADMIN' | 'WEB_FALLBACK' | 'SELFIE' | 'OFFSITE'
+  check_in_method: 'LIFF' | 'QR' | 'ADMIN' | 'WEB_FALLBACK' | 'SELFIE' | 'OFFSITE' | 'GPS'
   is_late:         boolean
   late_minutes:    number
   is_absent:       boolean
@@ -158,6 +158,7 @@ const METHOD_CFG: Record<string, { label: string; color: string; bg: string }> =
   WEB_FALLBACK: { label: 'Web',     color: '#64748b', bg: '#E6ECF4' },
   SELFIE:       { label: 'Selfie',  color: '#be185d', bg: '#fce7f3' },
   OFFSITE:      { label: 'Offsite', color: '#b45309', bg: '#fef3c7' },
+  GPS:          { label: 'พิกัด',    color: '#047857', bg: '#d1fae5' },
 }
 
 // คำอธิบายสีแท็กสถานะ (feedback 2026-10-02 "เพิ่มคำอธิบายแท็กสีของสถานะ") — สี/ป้ายดึงจาก STATUS_CFG/METHOD_CFG

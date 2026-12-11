@@ -109,6 +109,7 @@ export async function employeeAuthRoutes(app: FastifyInstance) {
       feat_disciplinary: ff('disciplinary'), feat_resignation: ff('resignation') && (tenant?.self_resignation_enabled ?? true),
       feat_document_request: ff('document_request'),
       offsite_checkin_enabled: employee.offsite_checkin_enabled,
+      gps_checkin_enabled: employee.gps_checkin_enabled,
       admin_access, admin_url: admin_access ? ADMIN_APP_URL : null,
     } }, 'เข้าสู่ระบบสำเร็จ')
   })

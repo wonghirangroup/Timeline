@@ -8,7 +8,7 @@ import { ok, fail }         from '../../common/utils/response'
 import { prisma }           from '../../common/utils/prisma'
 import {
   getAttendanceReport, createManualAttendance, updateAttendanceTime, deleteAttendanceRecord,
-  checkIn, checkInQR, checkInAuto, checkInScan, checkInOffsite, checkOut, checkOutAuto, checkOutScan,
+  checkIn, checkInQR, checkInAuto, checkInScan, checkInOffsite, checkOut, checkOutAuto, checkOutScan, resolveGpsCheckinBranch,
   getTodayAttendance, getEmployeeHistory, getOffsiteShifts, getFirstCheckinDates, previewShiftMismatch,
 } from './attendance.service'
 import { verifyBranchQrPayload } from '../shift/shift.service'
@@ -346,6 +346,74 @@ export async function attendanceRoutes(app: FastifyInstance) {
       if (e.message === 'NO_SHIFT_AVAILABLE') return reply.code(404).send(fail('NO_SHIFT_AVAILABLE', 'ไม่มีกะงานที่กำหนดไว้สำหรับสาขานี้'))
       throw e
     }
+  })
+
+  // ── Employee (LIFF): เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR (กรณีสแกนไม่ได้) ─────────
+  // ต้องมีสิทธิ์รายบุคคล (gps_checkin_enabled) + อยู่ในรัศมีสาขาจริง (บังคับทุกโหมด) + พิกัดแม่นยำพอ
+  const gpsBody = {
+    type: 'object',
+    required: ['gps_lat', 'gps_lng'],
+    properties: {
+      gps_lat:      { type: 'number', minimum: -90,  maximum: 90 },
+      gps_lng:      { type: 'number', minimum: -180, maximum: 180 },
+      gps_accuracy: { type: 'number', description: 'ความคลาดเคลื่อนของพิกัด (เมตร) จาก Geolocation API' },
+      shift_id:     { type: 'string' },
+    },
+  } as const
+  const gpsErrors = (e: any, reply: any) => {
+    const map: Record<string, [number, string]> = {
+      GPS_CHECKIN_NOT_ALLOWED:   [403, 'บัญชีนี้ยังไม่ได้รับสิทธิ์เช็คอินด้วยพิกัด — ติดต่อแอดมิน'],
+      BRANCH_GPS_NOT_CONFIGURED: [400, 'สาขายังไม่ได้ตั้งพิกัด — ติดต่อแอดมินให้ตั้งพิกัดสาขาก่อน'],
+      GPS_LOW_ACCURACY:          [400, 'พิกัดยังไม่แม่นยำพอ — เปิดตำแหน่งแบบ "แม่นยำสูง" และออกมาที่โล่งแล้วลองใหม่'],
+      OUTSIDE_GEOFENCE:          [403, 'คุณอยู่นอกพื้นที่สาขา — เช็คอินด้วยพิกัดไม่ได้'],
+      ALREADY_CHECKED_IN:        [409, 'เช็คอินในกะนี้แล้ว'],
+      NO_SHIFT_AVAILABLE:        [404, 'ไม่มีกะงานที่กำหนดไว้สำหรับสาขานี้'],
+      SHIFT_NOT_IN_TIME:         [400, 'ยังไม่ถึงเวลาเช็คอินกะนี้'],
+      EMPLOYEE_NOT_FOUND:        [404, 'ไม่พบข้อมูลพนักงาน'],
+      NOT_CHECKED_IN:            [400, 'ยังไม่ได้เช็คอินวันนี้'],
+      ALREADY_CHECKED_OUT:       [409, 'เช็คเอาต์แล้ว'],
+    }
+    if (e.code === 'P2002') return reply.code(409).send(fail('ALREADY_CHECKED_IN', map.ALREADY_CHECKED_IN[1]))
+    if (e.message?.startsWith('TOO_EARLY:')) return reply.code(400).send(fail('TOO_EARLY', `ยังเช็คเอาต์ไม่ได้ — เช็คเอาต์ได้หลัง ${e.message.split(':')[1]} น.`))
+    const hit = map[e.message]
+    if (hit) return reply.code(hit[0]).send(fail(e.message, hit[1]))
+    throw e
+  }
+
+  app.post('/employee/attendance/check-in-gps', {
+    preHandler: [tenantMiddleware],
+    schema: { tags: ['Employee'], summary: 'เช็คอินด้วยพิกัดแทนสแกน QR (ต้องมีสิทธิ์รายบุคคล + อยู่ในรัศมีสาขา)', security: [{ oauth2: [] }], body: gpsBody },
+  }, async (req: any, reply) => {
+    if (!requireOwnEmployeeId(req, reply)) return
+    try {
+      const { branchId, distance } = await resolveGpsCheckinBranch(req.tenantId, req.employeeId, { lat: req.body.gps_lat, lng: req.body.gps_lng, accuracy: req.body.gps_accuracy })
+      const result = await checkInAuto(req.tenantId, {
+        employee_id: req.employeeId, branch_id: branchId,
+        gps_lat: req.body.gps_lat, gps_lng: req.body.gps_lng, shift_id: req.body.shift_id, method: 'GPS',
+      })
+      if (result.is_outside_shift) {
+        notifyAdminsLine(req.tenantId, req.employeeId, {
+          type: 'attendance_anomaly',
+          title: 'เช็คอินนอกเวลากะ',
+          detail: `เช็คอินด้วยพิกัด — ไม่มีกะที่ตรงเวลาพอดี ระบบจับเข้ากะ "${result.shift.name}" (${result.shift.start_time}-${result.shift.end_time}) ให้แทน`,
+          color: '#7C3AED',
+          path: `/shift?date=${result.record.date.toISOString().slice(0, 10)}&employee=${req.employeeId}`,
+          buttonLabel: 'เปิดดู',
+        })
+      }
+      return reply.code(201).send(ok({ ...result, gps_distance: distance }, 'เช็คอินด้วยพิกัดสำเร็จ'))
+    } catch (e: any) { return gpsErrors(e, reply) }
+  })
+
+  app.post('/employee/attendance/check-out-gps', {
+    preHandler: [tenantMiddleware],
+    schema: { tags: ['Employee'], summary: 'เช็คเอาต์ด้วยพิกัดแทนสแกน QR (ต้องมีสิทธิ์รายบุคคล + อยู่ในรัศมีสาขา)', security: [{ oauth2: [] }], body: gpsBody },
+  }, async (req: any, reply) => {
+    if (!requireOwnEmployeeId(req, reply)) return
+    try {
+      const { branchId } = await resolveGpsCheckinBranch(req.tenantId, req.employeeId, { lat: req.body.gps_lat, lng: req.body.gps_lng, accuracy: req.body.gps_accuracy })
+      return ok(await checkOutScan(req.tenantId, req.employeeId, branchId), 'เช็คเอาต์ด้วยพิกัดสำเร็จ')
+    } catch (e: any) { return gpsErrors(e, reply) }
   })
 
   // ── Employee (LIFF): Auto check-in จาก QR (branchId เท่านั้น) ───

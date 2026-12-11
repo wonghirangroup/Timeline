@@ -318,6 +318,7 @@ export async function updateEmployee(
     late_fine_enabled_override?: boolean | null
     absent_fine_enabled_override?: boolean | null
     offsite_checkin_enabled?: boolean
+    gps_checkin_enabled?: boolean
     checkin_exempt?: boolean
     photo_url?: string | null
     extra_branch_ids?: string[]   // undefined = ไม่แตะ, [] = ล้างสาขาเสริมทั้งหมด

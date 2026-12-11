@@ -161,6 +161,7 @@ export async function employeeRoutes(app: FastifyInstance) {
           absent_fine_enabled_override: { type: ['boolean', 'null'], description: 'override การปรับเงินเมื่อขาดงานรายคน — null = inherit' },
           checkin_exempt:           { type: 'boolean', description: 'ไม่ต้องเช็คอิน (เช่น ผู้บริหาร) — ไม่นับ ยังไม่เช็ค/ขาด/สาย' },
           offsite_checkin_enabled:  { type: 'boolean', description: 'สิทธิ์เช็คอินนอกสถานที่รายคน — default false ต้องแอดมินเปิดให้เอง (ไม่มี cascade)' },
+          gps_checkin_enabled:      { type: 'boolean', description: 'สิทธิ์เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR รายคน — default false (ต้องอยู่ในรัศมีสาขา)' },
           photo_url:    { type: ['string', 'null'], description: 'URL รูปโปรไฟล์ (อัปโหลดผ่าน Cloudinary ฝั่ง client)' },
           extra_branch_ids: { type: 'array', items: { type: 'string' }, description: 'สาขาเสริม นอกเหนือจาก branch_id (สาขาหลัก) — ไม่ส่ง = ไม่แตะ, ส่ง [] = ล้างทั้งหมด' },
           ...PERSONAL_INFO_PROPS,

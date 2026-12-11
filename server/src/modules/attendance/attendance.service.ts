@@ -521,6 +521,7 @@ export async function checkInAuto(tenantId: string, data: {
   shift_id?: string   // บังคับเลือกกะเอง (ข้าม auto-detect) — ใช้ตอนพนักงานยืนยัน
   // "เช็คกะของฉันแทน" หลังระบบเตือนว่าเวลาปัจจุบันตรงกับกะอื่นที่ไม่ใช่กะตัวเอง
   // (feedback 2026-10-01 — ดู previewShiftMismatch())
+  method?: 'QR' | 'GPS' // วิธีเช็คอินที่บันทึกลง record — default QR (GPS = เช็คอินด้วยพิกัดแทนสแกน)
 }) {
   const branch = await prisma.branch.findFirst({
     where: { id: data.branch_id, tenant_id: tenantId, deleted_at: null },
@@ -594,7 +595,7 @@ export async function checkInAuto(tenantId: string, data: {
         shift_id:         shift.id,
         date:             attendanceDate,
         check_in_at:      now,
-        check_in_method:  'QR',
+        check_in_method:  data.method ?? 'QR',
         is_late:          late.is_late,
         late_minutes:     late.late_minutes,
         is_absent:        late.is_absent,
@@ -1062,4 +1063,41 @@ export async function getFirstCheckinDates(tenantId: string, branchId?: string):
   const out: Record<string, string> = {}
   for (const r of rows) if (r._min.date) out[r.employee_id] = r._min.date.toISOString().slice(0, 10)
   return out
+}
+
+
+// ── เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR ─────────────────────────────────────────
+// สำหรับคนที่สแกนไม่ได้ (กล้องสั่น/พัง) — ต้องมีสิทธิ์รายบุคคล (gps_checkin_enabled) และอยู่ในรัศมีสาขา
+// "บังคับ" เสมอ ไม่ว่าสาขาจะตั้งโหมด WARN หรือ BLOCK (ไม่งั้นจะกลายเป็นช่องเช็คอินจากที่ไหนก็ได้)
+export const GPS_MAX_ACCURACY_M = 100
+
+// pure — เลือกสาขาที่พนักงานอยู่ในรัศมีจริง (ใกล้สุดก่อน) จากสาขาที่มีสิทธิ์เช็คอิน
+export function pickBranchByGps(
+  branches: { id: string; lat: unknown; lng: unknown; gps_radius: number | null }[],
+  gps: { lat: number; lng: number; accuracy?: number | null },
+): { branchId: string; distance: number } {
+  if (gps.accuracy != null && gps.accuracy > GPS_MAX_ACCURACY_M) throw new Error('GPS_LOW_ACCURACY')
+  const withCoords = branches.filter(b => b.lat != null && b.lng != null && Number(b.lat) !== 0 && Number(b.lng) !== 0)
+  if (withCoords.length === 0) throw new Error('BRANCH_GPS_NOT_CONFIGURED')
+  const inside = withCoords
+    .map(b => ({ id: b.id, distance: Math.round(haversineMeters(gps.lat, gps.lng, Number(b.lat), Number(b.lng))), radius: b.gps_radius ?? 200 }))
+    .filter(b => b.distance <= b.radius)
+    .sort((a, b) => a.distance - b.distance)
+  if (inside.length === 0) throw new Error('OUTSIDE_GEOFENCE')
+  return { branchId: inside[0].id, distance: inside[0].distance }
+}
+
+export async function resolveGpsCheckinBranch(tenantId: string, employeeId: string, gps: { lat: number; lng: number; accuracy?: number | null }) {
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, tenant_id: tenantId, deleted_at: null },
+    select: {
+      gps_checkin_enabled: true,
+      branch: { select: { id: true, lat: true, lng: true, gps_radius: true } },
+      extra_branches: { select: { branch: { select: { id: true, lat: true, lng: true, gps_radius: true } } } },
+    },
+  })
+  if (!employee) throw new Error('EMPLOYEE_NOT_FOUND')
+  if (!employee.gps_checkin_enabled) throw new Error('GPS_CHECKIN_NOT_ALLOWED')
+  const branches = [employee.branch, ...employee.extra_branches.map(e => e.branch)].filter(Boolean) as { id: string; lat: unknown; lng: unknown; gps_radius: number | null }[]
+  return pickBranchByGps(branches, gps)
 }

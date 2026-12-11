@@ -64,6 +64,7 @@ interface ApiEmployee {
   late_fine_enabled_override?: boolean | null
   absent_fine_enabled_override?: boolean | null
   offsite_checkin_enabled?: boolean
+  gps_checkin_enabled?: boolean
   checkin_exempt?: boolean
   probation_end_date?: string | null
   probation_result?: string | null
@@ -149,6 +150,7 @@ const EMPTY_FORM = {
   booking_override: '' as OverrideVal, leave_override: '' as OverrideVal, late_fine_override: '' as OverrideVal, absent_fine_override: '' as OverrideVal,
   checkin_exempt: false,           // ไม่ต้องเช็คอิน (เช่น ผู้บริหาร)
   offsite_checkin_enabled: false, // สิทธิ์เช็คอินนอกสถานที่รายคน — default ปิด ต้องเปิดเอง
+  gps_checkin_enabled: false,     // สิทธิ์เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR — default ปิด
   extra_branch_ids: [] as string[], // สาขาเสริม นอกเหนือจากสาขาหลัก — เช็คอิน/ขึ้นในรายงานของสาขานี้ได้ด้วย
   // ── ข้อมูลส่วนตัวเพิ่มเติม (feedback 2026-09-23) — เดิมแก้ไขแล้วข้อมูลพวกนี้
   // หายไปหมดเพราะฟอร์มแก้ไขไม่เคยมีช่องพวกนี้เลยตั้งแต่แรก (ต่างจากตอนเพิ่ม) ──
@@ -434,6 +436,7 @@ export default function EmployeePage() {
       absent_fine_override: toOverrideVal(e.absent_fine_enabled_override),
       checkin_exempt: e.checkin_exempt ?? false,
       offsite_checkin_enabled: e.offsite_checkin_enabled ?? false,
+      gps_checkin_enabled: e.gps_checkin_enabled ?? false,
       extra_branch_ids: (e.extra_branches ?? []).map(b => b.branch.id),
       // ── ข้อมูลส่วนตัวเพิ่มเติม (feedback 2026-09-23) ──
       prefix: e.prefix ?? '',
@@ -571,6 +574,7 @@ export default function EmployeePage() {
         late_fine_enabled_override: fromOverrideVal(form.late_fine_override),
         absent_fine_enabled_override: fromOverrideVal(form.absent_fine_override),
         offsite_checkin_enabled: form.offsite_checkin_enabled,
+        gps_checkin_enabled: form.gps_checkin_enabled,
         checkin_exempt: form.checkin_exempt,
         extra_branch_ids: form.extra_branch_ids,
         // ── ข้อมูลส่วนตัวเพิ่มเติม (feedback 2026-09-23) — เดิมฟอร์มแก้ไขไม่ส่ง
@@ -1598,6 +1602,16 @@ export default function EmployeePage() {
                       onChange={e => setForm(f => ({ ...f, offsite_checkin_enabled: e.target.checked }))}
                       style={{ width: 16, height: 16, cursor: 'pointer' }} />
                     สิทธิ์เช็คอินนอกสถานที่ (GPS) — ปิดเป็นค่าเริ่มต้น ต้องเปิดให้ทีละคน
+                  </label>
+                </div>
+              )}
+              {editTarget && (
+                <div>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '14px', color: '#374151', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={form.gps_checkin_enabled}
+                      onChange={e => setForm(f => ({ ...f, gps_checkin_enabled: e.target.checked }))}
+                      style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }} />
+                    <span>สิทธิ์เช็คอิน/เช็คเอาต์ด้วยพิกัดแทนสแกน QR (กรณีสแกนไม่ได้) — ปิดเป็นค่าเริ่มต้น · ต้องตั้งพิกัดสาขาไว้ก่อน และพนักงานต้องอยู่ในรัศมีสาขาจริง</span>
                   </label>
                 </div>
               )}
