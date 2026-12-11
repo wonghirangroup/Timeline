@@ -1,5 +1,5 @@
 // employee/src/lib/axios.ts
-import axios from 'axios'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 const BASE = import.meta.env.VITE_API_URL as string
 
@@ -20,6 +20,55 @@ api.interceptors.request.use(config => {
   if (_jwt) config.headers.set('Authorization', `Bearer ${_jwt}`)
   return config
 })
+
+// ── JWT หมดอายุ (12 ชม.) ระหว่างเปิดแอปค้างไว้ → 401 ──────────────────────────────
+// ตัวตนพนักงานมาจาก LINE (ไม่มีรหัสผ่านให้จำ) จึง "ต่ออายุ" = แลก LIFF ID token ที่สดกว่าเป็น JWT ใหม่เงียบๆ
+// แล้วยิงคำขอเดิมซ้ำ · ถ้าแลกไม่ได้ (ID token ของ LINE หมดอายุ) → โหลดหน้าใหม่ให้บูตตามปกติ
+// (App.tsx จะจัดการ INVALID_TOKEN/forceRelogin เอง) · กันวนลูปด้วยเวลาโหลดซ้ำล่าสุดใน sessionStorage
+const RELOAD_GUARD_KEY = 'tl_jwt_reload_at'
+const RELOAD_GUARD_MS = 2 * 60 * 1000
+
+let renewing: Promise<boolean> | null = null
+function renewJwt(): Promise<boolean> {
+  if (renewing) return renewing
+  renewing = (async () => {
+    const { getLiffProfile, getChannelId } = await import('./liff')
+    const { lineUserId, idToken } = await getLiffProfile()
+    await liffLogin({ liff_token: idToken, line_user_id: lineUserId, line_channel_id: getChannelId() })
+    return true
+  })()
+    .catch(() => false)
+    .finally(() => { renewing = null })
+  return renewing
+}
+
+function reloadOnce(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) ?? 0)
+    if (Date.now() - last < RELOAD_GUARD_MS) return false
+    sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()))
+  } catch { /* storage ถูกปิด — ไม่โหลดซ้ำ กันวนลูป */ return false }
+  window.location.reload()
+  return true
+}
+
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean }
+
+api.interceptors.response.use(
+  res => res,
+  async (err: AxiosError) => {
+    const original = err.config as RetriableConfig | undefined
+    // DEV ใช้ admin JWT ตรงๆ ไม่มี LIFF ให้ต่ออายุ
+    if (import.meta.env.DEV || err.response?.status !== 401 || !original || original._retried || !_jwt) return Promise.reject(err)
+    original._retried = true
+    if (await renewJwt()) {
+      original.headers.set('Authorization', `Bearer ${_jwt}`)
+      return api(original)
+    }
+    reloadOnce()
+    return Promise.reject(err)
+  },
+)
 
 // Exchange LIFF idToken → JWT (ใช้ใน production LIFF)
 export async function liffLogin(params: {
