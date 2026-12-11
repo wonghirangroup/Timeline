@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sumLeaveByType, yearRange, emptyLeaveByType, countHolidayDaysOff } from './annual-report.service'
+import { sumLeaveByType, yearRange, emptyLeaveByType, countHolidayDaysOff, isWeeklyOffLeave, weeklyOffDateKey } from './annual-report.service'
 
 describe('annual-report helpers', () => {
   it('รวมวันลาแยกประเภท รวมครึ่งวัน', () => {
@@ -25,6 +25,20 @@ describe('annual-report helpers', () => {
     const { start, end } = yearRange(2026)
     expect(start.toISOString().slice(0, 10)).toBe('2026-01-01')
     expect(end.toISOString().slice(0, 10)).toBe('2026-12-31')
+  })
+
+  it('แยกใบลา [หยุด] (วันหยุดประจำสัปดาห์ที่นำเข้า) ออกจากลากิจ', () => {
+    expect(isWeeklyOffLeave({ leave_type: 'PERSONAL', reason: '[หยุด]' })).toBe(true)
+    expect(isWeeklyOffLeave({ leave_type: 'PERSONAL', reason: '[ลากิจ]' })).toBe(false)
+    expect(isWeeklyOffLeave({ leave_type: 'SICK', reason: '[หยุด]' })).toBe(false)
+    expect(isWeeklyOffLeave({ leave_type: 'PERSONAL', reason: null })).toBe(false)
+  })
+
+  it('คำนวณวันที่ของวันหยุดประจำสัปดาห์จาก week_start (จันทร์)', () => {
+    const mon = new Date('2026-12-07T00:00:00Z')
+    expect(weeklyOffDateKey(mon, 1)).toBe('2026-12-07') // จันทร์
+    expect(weeklyOffDateKey(mon, 3)).toBe('2026-12-09') // พุธ
+    expect(weeklyOffDateKey(mon, 0)).toBe('2026-12-13') // อาทิตย์ท้ายสัปดาห์
   })
 
   describe('countHolidayDaysOff', () => {

@@ -18,7 +18,7 @@ type LeaveKey = 'SICK' | 'PERSONAL' | 'VACATION' | 'MATERNITY' | 'COMPENSATE' | 
 interface AnnualRow {
   employee_id: string; employee_code: string; first_name: string; last_name: string; nickname: string | null
   branch_name: string
-  checkin_days: number; late_count: number; late_minutes: number; absent_count: number; holiday_days: number; fine_total: number
+  checkin_days: number; late_count: number; late_minutes: number; absent_count: number; holiday_days: number; weekly_off_days: number; fine_total: number
   leave_total: number; leave_by_type: Record<LeaveKey, number>; ot_hours: number
 }
 
@@ -54,11 +54,11 @@ export default function AnnualReportPage() {
   useEffect(() => { setPage(1) }, [search, year])
 
   function exportCsv() {
-    const header = ['รหัสพนักงาน', 'ชื่อ', 'นามสกุล', 'ชื่อเล่น', 'สาขา', 'เช็คอิน (วัน)', 'มาสาย (ครั้ง)', 'มาสาย (นาทีรวม)', 'ขาด (วัน)', 'หยุดนักขัตฤกษ์ (วัน)',
+    const header = ['รหัสพนักงาน', 'ชื่อ', 'นามสกุล', 'ชื่อเล่น', 'สาขา', 'เช็คอิน (วัน)', 'มาสาย (ครั้ง)', 'มาสาย (นาทีรวม)', 'ขาด (วัน)', 'หยุดนักขัตฤกษ์ (วัน)', 'หยุดประจำสัปดาห์ (วัน)',
       ...LEAVE_COLS.map(c => `${c.label} (วัน)`), 'ลารวม (วัน)', 'ค่าปรับ (บาท)', 'OT (ชม.)']
     const body = rows.map(r => [
       r.employee_code, r.first_name, r.last_name, r.nickname ?? '', r.branch_name,
-      String(r.checkin_days), String(r.late_count), String(r.late_minutes), String(r.absent_count), String(r.holiday_days),
+      String(r.checkin_days), String(r.late_count), String(r.late_minutes), String(r.absent_count), String(r.holiday_days), String(r.weekly_off_days),
       ...LEAVE_COLS.map(c => String(r.leave_by_type[c.key] ?? 0)), String(r.leave_total), String(r.fine_total), String(r.ot_hours),
     ])
     downloadCsv([header, ...body], `รายงานประจำปี_${year + 543}.csv`)
@@ -87,6 +87,7 @@ export default function AnnualReportPage() {
             <li><b>ขาด</b> นับเฉพาะวันที่เช็คอินสายเกินเกณฑ์ขาดของกะ ไม่นับวันที่ไม่ได้เช็คอินเลย</li>
             <li><b>วันลา</b> นับเฉพาะใบลาที่อนุมัติแล้ว โดยนับตามวันเริ่มลา (ลาคาบเกี่ยวข้ามปีนับในปีที่เริ่มลา)</li>
             <li><b>หยุดนักขัต</b> นับวันหยุดบริษัทที่ใช้กับพนักงานคนนั้น นับถึงวันนี้ ไม่นับก่อนวันเริ่มงาน และไม่นับวันที่มาทำงานทั้งที่เป็นวันหยุด</li>
+            <li><b>หยุดประจำสัปดาห์</b> รวมวันหยุดที่จองในระบบ (อนุมัติแล้ว) และรายการ "หยุด" ที่นำเข้าจากระบบเก่า (ซึ่งเดิมถูกบันทึกเป็นลากิจ) — <b>ไม่นับรวมใน ลากิจ / ลารวม</b></li>
             <li>แสดงเฉพาะพนักงานที่ยังทำงานอยู่ ไม่รวมคนที่ลาออกหรือไม่ใช้งานแล้ว</li>
             <li>กด Export CSV เพื่อเปิดต่อใน Excel</li>
           </ul>
@@ -108,7 +109,7 @@ export default function AnnualReportPage() {
                   <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e5e7eb' }}>
                     <th style={{ ...th, textAlign: 'left' }}>พนักงาน</th>
                     <th style={{ ...th, textAlign: 'left' }}>สาขา</th>
-                    {['เช็คอิน (วัน)', 'สาย (ครั้ง)', 'สาย (นาที)', 'ขาด (วัน)', 'หยุดนักขัต (วัน)', ...LEAVE_COLS.map(c => c.label), 'ลารวม', 'ค่าปรับ (฿)', 'OT (ชม.)'].map(h => <th key={h} style={th}>{h}</th>)}
+                    {['เช็คอิน (วัน)', 'สาย (ครั้ง)', 'สาย (นาที)', 'ขาด (วัน)', 'หยุดนักขัต (วัน)', 'หยุดประจำสัปดาห์', ...LEAVE_COLS.map(c => c.label), 'ลารวม', 'ค่าปรับ (฿)', 'OT (ชม.)'].map(h => <th key={h} style={th}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -129,6 +130,7 @@ export default function AnnualReportPage() {
                       <td style={td(r.late_minutes, '#d97706')}>{r.late_minutes}</td>
                       <td style={td(r.absent_count, '#dc2626')}>{r.absent_count}</td>
                       <td style={td(r.holiday_days, '#0891b2')}>{r.holiday_days}</td>
+                      <td style={td(r.weekly_off_days, '#0891b2')}>{r.weekly_off_days}</td>
                       {LEAVE_COLS.map(c => <td key={c.key} style={td(r.leave_by_type[c.key] ?? 0, '#374151')}>{num(r.leave_by_type[c.key] ?? 0)}</td>)}
                       <td style={td(r.leave_total, '#374151')}>{num(r.leave_total)}</td>
                       <td style={td(r.fine_total, '#dc2626')}>{r.fine_total.toLocaleString()}</td>
