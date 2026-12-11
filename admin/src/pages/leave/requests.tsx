@@ -2,7 +2,7 @@
 import { showResult } from '../../components/ui/ResultDialog'
 import { useState, useMemo, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2, Check, X, CalendarDays, Search, AlertTriangle, Table2, LayoutGrid } from 'lucide-react'
+import { Pencil, Trash2, Check, X, CalendarDays, Search, AlertTriangle, Table2, LayoutGrid, Printer } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useIsReadOnly } from '../../stores/authStore'
@@ -21,6 +21,7 @@ import InfoTooltip from '../../components/ui/InfoTooltip'
 import RequestNo from '../../components/ui/RequestNo'
 import LeaveTypesManager from '../../components/shared/LeaveTypesManager'
 import { downloadCsv } from '../../lib/exportCsv'
+import { printTable } from '../../lib/printTable'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type LeaveType   = 'SICK' | 'PERSONAL' | 'VACATION' | 'MATERNITY' | 'COMPENSATE' | 'OTHER'
@@ -416,6 +417,24 @@ export default function LeaveRequestsTab() {
     downloadCsv([header, ...body], `คำขอวันลา_${new Date().toISOString().slice(0, 10)}.csv`)
   }
 
+  // พิมพ์ / PDF คำขอลาตามตัวกรองปัจจุบัน (ทุกหน้า ไม่ใช่เฉพาะที่เลือก)
+  function printList() {
+    const statusLabel = statusFilter ? STATUS_CFG[statusFilter as keyof typeof STATUS_CFG]?.label : ''
+    const ok = printTable({
+      title: 'รายการคำขอลา',
+      subtitle: [statusLabel && `สถานะ: ${statusLabel}`, search && `ค้นหา: "${search}"`].filter(Boolean).join(' · ') || 'ทุกสถานะ',
+      headers: ['เลขที่คำขอ', 'พนักงาน', 'สาขา', 'ประเภท', 'วันที่ลา', 'วัน', 'เหตุผล', 'สถานะ'],
+      rightCols: [5],
+      rows: filtered.map(r => [
+        r.request_no ?? '', `${r.employee.first_name} ${r.employee.last_name} (${r.employee.employee_code})`, r.employee.branch.name,
+        getTypeCfg(r.leave_type, r.reason, (r as any).custom_type).displayLabel,
+        r.start_date.slice(0, 10) === r.end_date.slice(0, 10) ? r.start_date.slice(0, 10) : `${r.start_date.slice(0, 10)} – ${r.end_date.slice(0, 10)}`,
+        r.days, cleanReason(r.reason) === '—' ? '' : cleanReason(r.reason), STATUS_CFG[r.status].label,
+      ]),
+    })
+    if (!ok) showToast('error', 'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป — อนุญาตป๊อปอัปแล้วลองใหม่')
+  }
+
   // คีย์ลัด: a = อนุมัติที่เลือก · r = ปฏิเสธที่เลือก · Esc = ล้างการเลือก
   useEffect(() => {
     if (selectedIds.size === 0 || isReadOnly) return
@@ -712,6 +731,10 @@ export default function LeaveRequestsTab() {
               <option value="APPROVED">อนุมัติ</option>
               <option value="REJECTED">ไม่อนุมัติ</option>
             </select>
+            <button onClick={printList} disabled={filtered.length === 0} title="พิมพ์ / บันทึกเป็น PDF (ตามตัวกรองปัจจุบัน ทุกหน้า)"
+              style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 9, border: '1px solid #d1d5db', background: '#fff', color: '#374151', fontWeight: 600, fontSize: '0.78rem', cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, flexShrink: 0, fontFamily: 'inherit' }}>
+              <Printer size={13} /> พิมพ์ / PDF
+            </button>
             {!isMobile && (
               <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: 9, padding: 2, flexShrink: 0 }}>
                 {([['card', 'การ์ด', LayoutGrid], ['table', 'ตาราง', Table2]] as const).map(([v, label, Icon]) => (

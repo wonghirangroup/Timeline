@@ -5,7 +5,7 @@
 // ลำดับ "เจาะจงกว่าชนะ" ตรงกับ resolvePolicyFromChain ฝั่ง server (group.service.ts)
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Layers, UserSearch, Search, Download } from 'lucide-react'
+import { Layers, UserSearch, Search, Download, Printer } from 'lucide-react'
 import { api } from '../../lib/axios'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { downloadCsv } from '../../lib/exportCsv'
@@ -190,7 +190,13 @@ export default function PolicyReportPage() {
         </p>
       </div>
 
-      <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: 11, padding: 3, width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }}>
+      <div className="print-only" style={{ margin: 0 }}>
+        <p style={{ margin: 0, fontSize: '0.85rem', color: '#374151' }}>
+          {view === 'level' ? 'ตามระดับ' : 'อธิบายรายคน'}{view === 'level' && levelFilter ? ` · ${LEVEL_LABEL[levelFilter]}` : ''}{view === 'level' && onlySet ? ' · เฉพาะที่มีการตั้งค่า' : ''} · พิมพ์เมื่อ {new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}
+        </p>
+      </div>
+
+      <div className="no-print" style={{ display: 'flex', background: '#f3f4f6', borderRadius: 11, padding: 3, width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }}>
         {tabBtn('level', 'ดูตามระดับ', Layers)}
         {tabBtn('person', 'อธิบายรายคน', UserSearch)}
       </div>
@@ -209,7 +215,7 @@ export default function PolicyReportPage() {
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="no-print" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             {searchBox}
             <select value={levelFilter} onChange={e => setLevelFilter(e.target.value as LevelKey | '')}
               style={{ padding: '8px 10px', borderRadius: 9, border: '1px solid #e2e8f0', fontFamily: 'inherit', fontSize: '0.84rem', background: '#fff' }}>
@@ -223,9 +229,13 @@ export default function PolicyReportPage() {
               style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 9, border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.84rem' }}>
               <Download size={14} /> CSV
             </button>
+            <button onClick={() => window.print()} disabled={!shown.length}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 9, border: '1px solid #e2e8f0', background: '#fff', cursor: shown.length ? 'pointer' : 'not-allowed', opacity: shown.length ? 1 : 0.6, fontFamily: 'inherit', fontSize: '0.84rem' }}>
+              <Printer size={14} /> พิมพ์ / PDF
+            </button>
           </div>
 
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, background: '#fff', overflowX: 'auto' }}>
+          <div className="report-table-scroll" style={{ border: '1px solid #e2e8f0', borderRadius: 12, background: '#fff', overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
               <thead>
                 <tr>

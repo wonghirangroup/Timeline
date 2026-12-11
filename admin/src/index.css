@@ -491,4 +491,5 @@ textarea:focus-visible {
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
   .report-table-scroll { overflow: visible !important; }
+  .report-table-scroll table { min-width: 0 !important; }
 }

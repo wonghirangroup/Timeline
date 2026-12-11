@@ -2,8 +2,9 @@ import { useFeatureEnabled } from '../../hooks/useFeatureEnabled'
 import { showResult } from '../../components/ui/ResultDialog'
 import React, { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2, X, Users, Search, Check, User, Upload, Plus, Clock, Building2, ChevronLeft, ChevronRight, CheckCircle2, Smartphone, Phone, MapPin, Network, CalendarDays, Landmark, IdCard, Table2, LayoutGrid, Download } from 'lucide-react'
+import { Pencil, Trash2, X, Users, Search, Check, User, Upload, Plus, Clock, Building2, ChevronLeft, ChevronRight, CheckCircle2, Smartphone, Phone, MapPin, Network, CalendarDays, Landmark, IdCard, Table2, LayoutGrid, Download, Printer } from 'lucide-react'
 import { downloadCsv } from '../../lib/exportCsv'
+import { printTable } from '../../lib/printTable'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../components/ui/Toast'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -307,6 +308,21 @@ export default function EmployeePage() {
       STATUS_CFG[e.status]?.label ?? e.status, e.line_user_id ? 'ผูกแล้ว' : 'ยังไม่ผูก',
     ])
     downloadCsv([header, ...body], `รายชื่อพนักงาน_${new Date().toISOString().slice(0, 10)}.csv`)
+  }
+
+  // พิมพ์ / PDF รายชื่อพนักงานตามตัวกรอง (ทุกหน้า) — คอลัมน์หลักเท่านั้น ไม่รวมอีเมล/ข้อมูลอ่อนไหว
+  function printList() {
+    const ok = printTable({
+      title: 'รายชื่อพนักงาน',
+      subtitle: activeFilterLabels.length ? activeFilterLabels.join(' · ') : 'ทุกคน',
+      headers: ['รหัส', 'ชื่อ-สกุล', 'ชื่อเล่น', 'สาขา', 'แผนก', 'ตำแหน่ง', 'สถานะ', 'เบอร์โทร', 'วันที่เข้าทำงาน'],
+      rows: filtered.map(e => [
+        e.employee_code, `${e.prefix ?? ''}${e.first_name} ${e.last_name}`, e.nickname ?? '', e.branch.name,
+        deptName(e.department) ?? e.department ?? '', e.position?.name ?? '', STATUS_CFG[e.status]?.label ?? e.status,
+        e.phone ?? '', e.hired_at ? e.hired_at.slice(0, 10) : '',
+      ]),
+    })
+    if (!ok) showToast('error', 'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป — อนุญาตป๊อปอัปแล้วลองใหม่')
   }
 
   // Export "ข้อมูลทั้งหมด" — ทุกคน (รวมลาออก/ไม่ใช้งาน ไม่สนตัวกรอง) ทุกฟิลด์ของแฟ้มพนักงาน
@@ -725,6 +741,10 @@ export default function EmployeePage() {
               style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 10, border: '1px solid #d1d5db', background: '#fff', color: '#374151', fontWeight: 600, fontSize: '0.78rem', cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, flexShrink: 0, fontFamily: 'inherit' }}>
               <Download size={13} /> Export CSV
             </button>
+            <button onClick={printList} disabled={filtered.length === 0} title="พิมพ์ / บันทึกเป็น PDF (ตามตัวกรองปัจจุบัน ทุกหน้า)"
+              style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 10, border: '1px solid #d1d5db', background: '#fff', color: '#374151', fontWeight: 600, fontSize: '0.78rem', cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, flexShrink: 0, fontFamily: 'inherit' }}>
+              <Printer size={13} /> พิมพ์ / PDF
+            </button>
             {!isReadOnly && (
               <button onClick={openFullExport} disabled={employees.length === 0} title="Export ข้อมูลพนักงานทุกฟิลด์ (รวมเลขบัตร เงินเดือน ที่อยู่) — เลือกตามตัวกรองหรือทุกคนได้"
                 style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 10, border: '1px solid #fdba74', background: '#fff7ed', color: '#9a3412', fontWeight: 600, fontSize: '0.78rem', cursor: employees.length === 0 ? 'not-allowed' : 'pointer', opacity: employees.length === 0 ? 0.6 : 1, flexShrink: 0, fontFamily: 'inherit' }}>
@@ -748,6 +768,10 @@ export default function EmployeePage() {
               <button onClick={exportCsv} disabled={filtered.length === 0} title="Export CSV" aria-label="Export รายชื่อพนักงานเป็น CSV"
                 style={{ display: 'flex', alignItems: 'center', padding: '8px 10px', borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', color: '#374151', cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, flexShrink: 0 }}>
                 <Download size={15} />
+              </button>
+              <button onClick={printList} disabled={filtered.length === 0} title="พิมพ์ / PDF" aria-label="พิมพ์รายชื่อพนักงานเป็น PDF"
+                style={{ display: 'flex', alignItems: 'center', padding: '8px 10px', borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', color: '#374151', cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, flexShrink: 0 }}>
+                <Printer size={15} />
               </button>
               {!isReadOnly && (
                 <button onClick={openFullExport} disabled={employees.length === 0} title="Export ข้อมูลทั้งหมด" aria-label="Export ข้อมูลพนักงานทั้งหมด"
