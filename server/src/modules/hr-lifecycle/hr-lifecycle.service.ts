@@ -7,6 +7,7 @@ import { prisma } from '../../common/utils/prisma'
 import { nextRequestNo } from '../../common/utils/requestNo'
 import { bangkokToday, bangkokAddDays } from '../../common/utils/time'
 import { changeEmployeeStatus } from '../employee/employee.service'
+import { addMonthsUTC, policyProbationEnd, daysBetween, probationRemainingText } from './probation-notice'
 
 // ── helper: ตรวจว่า employeeId อยู่ใน scope ของ DEPT_HEAD ──────────────────
 function assertScope(employeeId: string, scoped?: string[]) {
@@ -104,25 +105,59 @@ export async function setProbation(tenantId: string, employeeId: string, data: {
 }
 
 // พนักงานที่ครบทดลองงานภายใน N วัน และยังไม่ได้ประเมิน — การ์ดเตือน Dashboard
-export async function listProbationDue(tenantId: string, withinDays = 14, scoped?: string[]) {
-  const cutoff = bangkokAddDays(bangkokToday(), withinDays)
-  const emps = await prisma.employee.findMany({
-    where: {
-      tenant_id: tenantId, deleted_at: null, status: 'ACTIVE',
-      probation_end_date: { not: null, lte: cutoff },
-      probation_result: null,
-      ...(scoped ? { id: { in: scoped } } : {}),
-    },
-    orderBy: { probation_end_date: 'asc' },
-    select: { id: true, first_name: true, last_name: true, nickname: true, employee_code: true, probation_end_date: true },
-    take: 100,
-  })
+// แจ้ง "ใกล้ครบทดลองงาน" ล่วงหน้ากี่วัน และคนที่วันครบ "ตามนโยบายบริษัท" เลยมาแล้วไม่เกินกี่วันถึงยังเตือน
+// (วันครบที่แอดมินกรอกเองไม่มีเพดานย้อนหลัง — ค้างจนกว่าจะบันทึกผล ส่วนวันที่คำนวณจากนโยบายจำกัด
+// ไม่ให้พนักงานเก่าที่เริ่มงานมานานแล้วโผล่เต็มกระดิ่ง)
+export const PROBATION_NOTICE_DAYS = 30
+export const PROBATION_POLICY_OVERDUE_DAYS = 30
+
+export async function listProbationDue(tenantId: string, withinDays = PROBATION_NOTICE_DAYS, scoped?: string[]) {
   const today = bangkokToday()
-  return emps.map(e => ({
-    id: e.id, first_name: e.first_name, last_name: e.last_name, nickname: e.nickname, employee_code: e.employee_code,
-    probation_end_date: e.probation_end_date!.toISOString().slice(0, 10),
-    days_left: Math.round((e.probation_end_date!.getTime() - today.getTime()) / 86400000),
-  }))
+  const cutoff = bangkokAddDays(today, withinDays)
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { probation_months: true } })
+  const months = tenant?.probation_months ?? null
+
+  const base = {
+    tenant_id: tenantId, deleted_at: null, status: 'ACTIVE' as const, probation_result: null,
+    ...(scoped ? { id: { in: scoped } } : {}),
+  }
+  const select = { id: true, first_name: true, last_name: true, nickname: true, employee_code: true, probation_end_date: true, hired_at: true } as const
+
+  const [explicit, byPolicy] = await Promise.all([
+    prisma.employee.findMany({ where: { ...base, probation_end_date: { not: null, lte: cutoff } }, select, take: 100 }),
+    // ยังไม่ได้กรอกวันครบโปรเอง + บริษัทตั้งจำนวนเดือนไว้ → คำนวณจาก hired_at (กรองคร่าวๆ ที่ DB เผื่อ ±1 วัน แล้วเช็คจริงด้านล่าง)
+    months
+      ? prisma.employee.findMany({
+          where: {
+            ...base, probation_end_date: null,
+            hired_at: {
+              gte: bangkokAddDays(addMonthsUTC(bangkokAddDays(today, -PROBATION_POLICY_OVERDUE_DAYS), -months), -1),
+              lte: bangkokAddDays(addMonthsUTC(cutoff, -months), 1),
+            },
+          },
+          select, take: 100,
+        })
+      : Promise.resolve([] as typeof explicit),
+  ])
+
+  const items = [
+    ...explicit.map(e => ({ e, end: e.probation_end_date!, source: 'SET' as const })),
+    ...byPolicy
+      .map(e => ({ e, end: policyProbationEnd(e.hired_at!, months!), source: 'POLICY' as const }))
+      .filter(x => {
+        const left = daysBetween(today, x.end)
+        return left <= withinDays && left >= -PROBATION_POLICY_OVERDUE_DAYS
+      }),
+  ]
+  return items
+    .sort((a, b) => a.end.getTime() - b.end.getTime())
+    .map(({ e, end, source }) => ({
+      id: e.id, first_name: e.first_name, last_name: e.last_name, nickname: e.nickname, employee_code: e.employee_code,
+      probation_end_date: end.toISOString().slice(0, 10),
+      days_left: daysBetween(today, end),
+      remaining_text: probationRemainingText(today, end), // เช่น "1 เดือน 5 วัน" / "เกินกำหนด 3 วัน"
+      source,                                              // SET = แอดมินกรอกวันเอง · POLICY = คำนวณจากนโยบายบริษัท
+    }))
 }
 
 // ═══ หนังสือเตือน (disciplinary) ═══════════════════════════════════════════

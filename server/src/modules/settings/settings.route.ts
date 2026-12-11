@@ -37,6 +37,7 @@ export async function settingsRoutes(app: FastifyInstance) {
           signer_name:   { type: ['string', 'null'], description: 'ชื่อผู้ลงนามท้ายเอกสาร HR เช่น "นางสาวเภาไพรรำ หิรัญประทีป"' },
           signer_title:  { type: ['string', 'null'], description: 'ตำแหน่งผู้ลงนาม เช่น "กรรมการผู้จัดการ"' },
           leave_backdate_days: { type: ['integer', 'null'], minimum: 0, description: 'null = ยื่นลาย้อนหลังได้ไม่จำกัด' },
+          probation_months: { type: ['integer', 'null'], minimum: 1, maximum: 12, description: 'ผ่านโปรเมื่อครบกี่เดือนนับจากวันเริ่มงาน (null = ไม่ตั้ง)' },
           self_resignation_enabled: { type: 'boolean', description: 'เปิด/ปิดเมนู "ยื่นลาออก" ใน LIFF' },
           vacation_bonus_auto: { type: 'boolean', description: 'true = ระบบให้โบนัสพักร้อนหยุดไม่ครบโควต้าให้ทุกคนเองวันที่ 1 · false = รอแอดมินตรวจและเลือกรายคน' },
           monthly_total_cap: { type: 'integer', minimum: 1, maximum: 62, description: 'เพดานรวมวันหยุดจอง + ลาพักร้อน ต่อคนต่อเดือน' },

@@ -82,7 +82,7 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
       orderBy: { created_at: 'desc' }, take: 10,
     }),
     feat('employee_documents') ? listExpiringDocuments(tenantId, 45, scopedEmployeeIds).catch(() => []) : Promise.resolve([]),
-    feat('probation') ? listProbationDue(tenantId, 14, scopedEmployeeIds).catch(() => []) : Promise.resolve([]),
+    feat('probation') ? listProbationDue(tenantId, undefined, scopedEmployeeIds).catch(() => []) : Promise.resolve([]),
     listAnniversaryDue(tenantId, scopedEmployeeIds).catch(() => []),
     feat('document_request')
       ? prisma.documentRequest.findMany({
@@ -200,13 +200,15 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
   }
 
   for (const emp of probationDue as any[]) {
+    const end = new Date(emp.probation_end_date + 'T00:00:00Z')
+    const overdue = emp.days_left < 0
     items.push({
-      id: `probation:${emp.id}`, kind: 'probation_due', severity: 'warn',
-      title: 'ครบกำหนดทดลองงาน',
-      detail: `${empName(emp)} · ครบ ${emp.probation_end_date ? d(new Date(emp.probation_end_date)) : ''} — ยังไม่บันทึกผล`,
+      id: `probation:${emp.id}:${emp.probation_end_date}`, kind: 'probation_due', severity: 'warn',
+      title: overdue ? 'เลยกำหนดทดลองงาน' : emp.days_left === 0 ? 'ครบทดลองงานวันนี้' : 'ใกล้ครบทดลองงาน',
+      detail: `${empName(emp)} · ครบ ${d(end)} (${overdue || emp.days_left === 0 ? emp.remaining_text : `อีก ${emp.remaining_text}`}) — ยังไม่บันทึกผล`,
       link: `/employee/${emp.id}?tab=hr`,
       employee_id: emp.id, employee_name: empName(emp),
-      at: (emp.probation_end_date ? new Date(emp.probation_end_date) : new Date()).toISOString(),
+      at: end.toISOString(),
     })
   }
 

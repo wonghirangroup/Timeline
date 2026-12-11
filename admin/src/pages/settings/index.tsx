@@ -345,7 +345,7 @@ function SelfPasswordCard() {
 }
 
 // ── ข้อมูลบริษัท & แบรนด์ ───────────────────────────────────────────────────
-interface TenantSettings { name: string; address: string | null; tax_id: string | null; logo_url: string | null; primary_color: string | null; signer_name: string | null; signer_title: string | null; leave_backdate_days: number | null; self_resignation_enabled: boolean; vacation_count_worked_off_days: boolean; monthly_total_cap: number; leave_conflict_fee_enabled: boolean; leave_conflict_fee_weekday: number; leave_conflict_fee_weekend: number; plan: string; notification_prefs: Record<string, boolean> | null; enabled_features: Record<string, boolean> | null }
+interface TenantSettings { name: string; address: string | null; tax_id: string | null; logo_url: string | null; primary_color: string | null; signer_name: string | null; signer_title: string | null; leave_backdate_days: number | null; probation_months: number | null; self_resignation_enabled: boolean; vacation_count_worked_off_days: boolean; monthly_total_cap: number; leave_conflict_fee_enabled: boolean; leave_conflict_fee_weekday: number; leave_conflict_fee_weekend: number; plan: string; notification_prefs: Record<string, boolean> | null; enabled_features: Record<string, boolean> | null }
 
 function CompanyProfileTab() {
   const qc = useQueryClient()
@@ -354,8 +354,8 @@ function CompanyProfileTab() {
   const logoInputRef = useRef<HTMLInputElement>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const { data } = useQuery<TenantSettings>({ queryKey: ['tenant-settings'], queryFn: () => api.get('/api/v1/admin/tenant-settings').then(r => r.data.data) })
-  const [form, setForm] = useState({ name: '', address: '', tax_id: '', logo_url: '', primary_color: '', signer_name: '', signer_title: '' })
-  useEffect(() => { if (data) setForm({ name: data.name ?? '', address: data.address ?? '', tax_id: data.tax_id ?? '', logo_url: data.logo_url ?? '', primary_color: data.primary_color ?? '', signer_name: data.signer_name ?? '', signer_title: data.signer_title ?? '' }) }, [data])
+  const [form, setForm] = useState({ name: '', address: '', tax_id: '', logo_url: '', primary_color: '', signer_name: '', signer_title: '', probation_months: '' })
+  useEffect(() => { if (data) setForm({ name: data.name ?? '', address: data.address ?? '', tax_id: data.tax_id ?? '', logo_url: data.logo_url ?? '', primary_color: data.primary_color ?? '', signer_name: data.signer_name ?? '', signer_title: data.signer_title ?? '', probation_months: data.probation_months ? String(data.probation_months) : '' }) }, [data])
 
   async function pickLogo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -383,6 +383,7 @@ function CompanyProfileTab() {
       primary_color: form.primary_color.trim() || null,
       signer_name: form.signer_name.trim() || null,
       signer_title: form.signer_title.trim() || null,
+      probation_months: form.probation_months ? Math.min(12, Math.max(1, Math.round(Number(form.probation_months)))) : null,
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tenant-settings'] }); showToast('success', 'บันทึกข้อมูลบริษัทแล้ว') },
     onError: () => showToast('error', 'บันทึกไม่สำเร็จ'),
@@ -437,6 +438,15 @@ function CompanyProfileTab() {
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           <div><label style={fieldLabel}>ชื่อ-นามสกุลผู้ลงนาม</label><input style={inputStyle} value={form.signer_name} disabled={readOnly} onChange={e => setForm(f => ({ ...f, signer_name: e.target.value }))} placeholder="เช่น นางสาวเภาไพรรำ หิรัญประทีป" /></div>
           <div><label style={fieldLabel}>ตำแหน่งผู้ลงนาม</label><input style={inputStyle} value={form.signer_title} disabled={readOnly} onChange={e => setForm(f => ({ ...f, signer_title: e.target.value }))} placeholder="เช่น กรรมการผู้จัดการ" /></div>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #E6ECF4' }}>
+        <p style={{ fontSize: '12.5px', fontWeight: 700, color: '#111827', margin: '0 0 2px' }}>ทดลองงาน</p>
+        <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', margin: '0 0 10px' }}>ตั้งว่าผ่านโปรเมื่อครบกี่เดือนนับจากวันเริ่มงาน ระบบจะแจ้งเตือนล่วงหน้า 30 วัน พร้อมบอกว่าอีกกี่เดือนกี่วัน (ใช้กับคนที่ยังไม่ได้กรอกวันครบทดลองงานเอง · เว้นว่าง = ปิด)</p>
+        <div style={{ maxWidth: 260 }}>
+          <label style={fieldLabel}>ผ่านโปรเมื่อครบ (เดือน)</label>
+          <input type="number" min={1} max={12} style={inputStyle} value={form.probation_months} disabled={readOnly} onChange={e => setForm(f => ({ ...f, probation_months: e.target.value }))} placeholder="เช่น 3 หรือ 4" />
         </div>
       </div>
 

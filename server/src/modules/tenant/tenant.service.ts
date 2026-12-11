@@ -143,7 +143,7 @@ export async function assertPlanCapacity(tenantId: string, kind: 'employees' | '
 const TENANT_SETTINGS_SELECT = {
   name: true, address: true, tax_id: true, logo_url: true, primary_color: true,
   signer_name: true, signer_title: true,
-  leave_backdate_days: true, self_resignation_enabled: true, plan: true,
+  leave_backdate_days: true, probation_months: true, self_resignation_enabled: true, plan: true,
   notification_prefs: true, enabled_features: true, vacation_count_worked_off_days: true,
   leave_conflict_fee_enabled: true, leave_conflict_fee_weekday: true, leave_conflict_fee_weekend: true, monthly_total_cap: true, vacation_bonus_auto: true,
 } as const
@@ -161,6 +161,7 @@ export async function updateTenantSettings(tenantId: string, data: {
   signer_name?: string | null
   signer_title?: string | null
   leave_backdate_days?: number | null
+  probation_months?: number | null
   self_resignation_enabled?: boolean
   vacation_count_worked_off_days?: boolean
   monthly_total_cap?: number

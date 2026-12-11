@@ -62,6 +62,19 @@ function ProbationSection({ employeeId, emp, readOnly }: { employeeId: string; e
     onError: () => showToast('error', 'บันทึกไม่สำเร็จ'),
   })
 
+  // บริษัทตั้ง "ผ่านโปรเมื่อครบกี่เดือน" ไว้ + ยังไม่กรอกวันครบเอง → คำนวณวันครบจากวันเริ่มงานให้ดู (ตรงกับที่กระดิ่งแจ้ง)
+  const { data: tenantCfg } = useQuery<{ probation_months: number | null }>({ queryKey: ['tenant-settings'], queryFn: () => api.get('/api/v1/admin/tenant-settings').then(r => r.data.data) })
+  const policyEnd = (() => {
+    const m = tenantCfg?.probation_months
+    if (!m || emp.probation_end_date || emp.probation_result || !emp.hired_at) return null
+    const h = new Date(String(emp.hired_at).slice(0, 10) + 'T00:00:00Z')
+    const t = h.getUTCMonth() + m
+    const y = h.getUTCFullYear() + Math.floor(t / 12), mo = ((t % 12) + 12) % 12
+    const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate()
+    return new Date(Date.UTC(y, mo, Math.min(h.getUTCDate(), last)))
+  })()
+  const policyEndStr = policyEnd ? policyEnd.toISOString().slice(0, 10) : ''
+
   const resultBadge = emp.probation_result === 'PASS'
     ? { t: 'ผ่านทดลองงาน', bg: '#dcfce7', c: '#15803d' }
     : emp.probation_result === 'FAIL'
@@ -79,6 +92,12 @@ function ProbationSection({ employeeId, emp, readOnly }: { employeeId: string; e
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '13px' }}>
             {resultBadge && <span style={{ alignSelf: 'flex-start', background: resultBadge.bg, color: resultBadge.c, borderRadius: 99, padding: '3px 12px', fontSize: '12px', fontWeight: 700 }}>{resultBadge.t}</span>}
             <div style={{ color: '#374151' }}>ครบทดลองงาน: <b>{emp.probation_end_date ? new Date(emp.probation_end_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) : '— ไม่ได้ระบุ'}</b></div>
+            {policyEnd && (
+              <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '8px 10px', color: '#92400e', fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span>ตามนโยบายบริษัท ({tenantCfg?.probation_months} เดือน) จะครบ <b>{fmtThaiDate(policyEndStr)}</b></span>
+                {!readOnly && <button onClick={() => { setForm(f => ({ ...f, probation_end_date: policyEndStr })); setEdit(true) }} style={{ fontSize: '12px', color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>ใช้วันนี้เป็นวันครบ</button>}
+              </div>
+            )}
             {emp.probation_note && <div style={{ color: '#64748b', fontSize: '12.5px' }}>บันทึก: {emp.probation_note}</div>}
           </div>
         ) : (

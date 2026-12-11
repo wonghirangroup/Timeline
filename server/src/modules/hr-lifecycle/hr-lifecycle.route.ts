@@ -105,7 +105,7 @@ export async function hrLifecycleRoutes(app: FastifyInstance) {
   app.get('/admin/probation/due', {
     preHandler: [tenantMiddleware, requireRole(...READ_ROLES), resolveDeptScope, requireFeature('probation')],
     schema: { tags: ['Admin'], summary: 'ครบทดลองงานเร็วๆ นี้ (การ์ดเตือน Dashboard)', security: [{ oauth2: [] }], querystring: { type: 'object', properties: { days: { type: 'integer' } } } },
-  }, async (req: any) => ok(await svc.listProbationDue(req.tenantId, req.query.days ?? 14, req.scopedEmployeeIds)))
+  }, async (req: any) => ok(await svc.listProbationDue(req.tenantId, req.query.days ?? svc.PROBATION_NOTICE_DAYS, req.scopedEmployeeIds)))
 
   // ═══ หนังสือเตือน (feature: disciplinary) ════════════════════════════════
   app.get('/admin/employees/:id/disciplinary', {
