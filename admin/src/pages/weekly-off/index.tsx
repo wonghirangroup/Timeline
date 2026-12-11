@@ -1623,7 +1623,7 @@ export default function WeeklyOffPage() {
 
 // ─── แจ้งเตือน "เช็คอินวันที่จองไว้เอง" + สลับวันหยุดกัน 2 คน ──────────────────
 // 3 ทางเลือกเมื่อพนักงานเช็คอินในวันที่จองวันหยุดไว้เอง (feedback 2026-10-16) — ลำดับ = ลำดับปุ่ม
-type ResolveAction = 'REPLACE' | 'VACATION' | 'RESCHEDULE'
+type ResolveAction = 'REPLACE' | 'VACATION' | 'RESCHEDULE' | 'DISMISS'
 const RESOLVE_CFG: Record<ResolveAction, { btn: string; title: string; desc: string; done: string; icon: typeof Gift; color: string; bg: string; border: string }> = {
   REPLACE:    { btn: 'ลงวันหยุดใหม่ให้', title: 'ลงวันหยุดใหม่ให้พนักงาน', icon: CalendarDays, color: '#244B83', bg: '#F4F6F9', border: '#B2C0D4',
     desc: 'เลือกวันหยุดใหม่ให้พนักงานเลย — ระบบย้ายวันหยุดที่จองไว้วันนี้ไปวันที่เลือก (อนุมัติทันที)', done: 'ย้ายวันหยุดให้พนักงานเรียบร้อย' },
@@ -1631,6 +1631,8 @@ const RESOLVE_CFG: Record<ResolveAction, { btn: string; title: string; desc: str
     desc: 'คุยกับพนักงานแล้ว — ระบบเพิ่มวันลาพักร้อน 1 วันเข้าโควต้าของปีนี้ (วันหยุดเดิมถือว่าใช้ไปแล้ว ไม่คืนให้จองใหม่)', done: 'เก็บเป็นวันลาพักร้อนสะสมเรียบร้อย' },
   RESCHEDULE: { btn: 'คืนวันจองให้', title: 'คืนวันจองให้พนักงานจองเอง', icon: RotateCcw, color: '#d97706', bg: '#fffbeb', border: '#fcd34d',
     desc: 'ระบบจะยกเลิกวันหยุดเดิมที่จองไว้วันนี้ — พนักงานไปจองวันหยุดใหม่เองได้เลย', done: 'คืนวันจองให้พนักงานแล้ว จองวันใหม่ได้เลย' },
+  DISMISS:    { btn: 'แก้ไขแล้ว ลบ', title: 'แก้ไขแล้ว — ลบรายการแจ้งเตือน', icon: Trash2, color: '#dc2626', bg: '#fef2f2', border: '#fca5a5',
+    desc: 'ใช้เมื่อคุณแก้ไขเรื่องนี้เองแล้ว — ระบบจะลบรายการแจ้งเตือนออก โดยไม่เปลี่ยนวันหยุดหรือพักร้อนของพนักงาน', done: 'ลบรายการแจ้งเตือนแล้ว' },
 }
 
 function ExceptionsTab({ requests, workedAlerts, month, focusId, focusRef, rowHighlight }: {

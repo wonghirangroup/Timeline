@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import jsQR from 'jsqr'
 import { PageLoader, COLOR, BottomSheet, OffsiteMapPicker } from '../../components/ui'
+import AnniversaryBanner from '../../components/shared/AnniversaryBanner'
 import { api } from '../../lib/axios'
 import { useAuthStore } from '../../stores/authStore'
 import { isInLiff, liffScanCodeV2 } from '../../lib/liff'
@@ -807,6 +808,8 @@ export default function CheckinPage() {
                 : <><CheckCircle2 size={18} /> พร้อม</>}
           </div>
         </div>
+
+        <AnniversaryBanner />
 
         {/* วันหยุด/ทำงานนอกสถานที่อัตโนมัติตามสถานะพนักงาน — informational เท่านั้น
             ไม่บล็อคการเช็คอิน (เช็คอินยังทำได้ปกติ แค่แจ้งให้รู้ล่วงหน้า) */}

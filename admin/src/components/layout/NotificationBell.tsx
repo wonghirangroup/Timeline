@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Bell, ClipboardList, Clock, DoorOpen, CalendarOff, AlertTriangle,
-  FileWarning, Target, ArrowLeftRight, Check, X, Loader2,
+  FileWarning, Target, ArrowLeftRight, Check, X, Loader2, Award,
 } from 'lucide-react'
 import { useNotifications, type NotifItem, type NotifSeverity } from '../../hooks/useNotifications'
 import { api } from '../../lib/axios'
@@ -38,10 +38,13 @@ const KIND_ICON: Record<string, JSX.Element> = {
   weekly_off_swap:        <ArrowLeftRight size={15} />,
   expiring_document:      <FileWarning size={15} />,
   probation_due:          <Target size={15} />,
+  work_anniversary:       <Award size={15} />,
 }
 
 function relThai(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
+  // เหตุการณ์ในอนาคต (เช่น ใกล้ครบ 1 ปี) — บอกว่าอีกกี่วัน
+  if (diff < -864e5 / 2) return `อีก ${Math.ceil(-diff / 864e5)} วัน`
   const m = Math.round(diff / 60000)
   if (m < 1) return 'เมื่อครู่'
   if (m < 60) return `${m} นาทีที่แล้ว`

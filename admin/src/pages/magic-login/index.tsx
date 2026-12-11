@@ -38,7 +38,8 @@ export default function MagicLoginPage() {
 
     axios.post(`${API_URL}/api/v1/auth/magic-login`, { token })
       .then(res => {
-        const { accessToken, user, next_path } = res.data.data
+        const { accessToken, refreshToken, user, next_path } = res.data.data
+        if (refreshToken) localStorage.setItem('refresh_token', refreshToken)
         const displayName = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.email
         setAuth(accessToken, user.role as Role, user.tenant_id ?? '', displayName, user.enabled_features ?? null)
         try { sessionStorage.setItem(cacheKey, next_path || '') } catch { /* private mode — ยอมให้พลาดจุดกันซ้ำนี้ไป ไม่กระทบการล็อกอินหลัก */ }

@@ -349,7 +349,7 @@ export async function weeklyOffRoutes(app: FastifyInstance) {
         type: 'object',
         required: ['action'],
         properties: {
-          action:          { type: 'string', enum: ['RESCHEDULE', 'COMPENSATE', 'VACATION', 'REPLACE'] },
+          action:          { type: 'string', enum: ['RESCHEDULE', 'COMPENSATE', 'VACATION', 'REPLACE', 'DISMISS'] },
           replacement_date: { type: 'string' },
           note:            { type: 'string' },
           compensate_days: { type: 'integer', minimum: 0, maximum: 5 },
@@ -363,7 +363,7 @@ export async function weeklyOffRoutes(app: FastifyInstance) {
         replacementDate: req.body.replacement_date,
       }, req.scopedEmployeeIds)
       if (!result) return reply.code(404).send(fail('NOT_FOUND', 'ไม่พบรายการ'))
-      return ok(result, ({ RESCHEDULE: 'คืนวันจองให้พนักงานแล้ว จองวันใหม่ได้เลย', REPLACE: 'ย้ายวันหยุดให้พนักงานเรียบร้อย', VACATION: 'เก็บเป็นวันลาพักร้อนสะสมเรียบร้อย', COMPENSATE: 'ให้วันหยุดชดเชยเรียบร้อย' } as Record<string, string>)[req.body.action])
+      return ok(result, ({ RESCHEDULE: 'คืนวันจองให้พนักงานแล้ว จองวันใหม่ได้เลย', REPLACE: 'ย้ายวันหยุดให้พนักงานเรียบร้อย', VACATION: 'เก็บเป็นวันลาพักร้อนสะสมเรียบร้อย', COMPENSATE: 'ให้วันหยุดชดเชยเรียบร้อย', DISMISS: 'ลบรายการแจ้งเตือนแล้ว' } as Record<string, string>)[req.body.action])
     } catch (e: any) {
       if (e.message === 'ALREADY_RESOLVED') return reply.code(409).send(fail('ALREADY_RESOLVED', 'รายการนี้ resolve ไปแล้ว'))
       if (e.message === 'INVALID_DATE') return reply.code(400).send(fail('INVALID_DATE', 'เลือกวันหยุดใหม่ที่ไม่ใช่วันเดิม'))

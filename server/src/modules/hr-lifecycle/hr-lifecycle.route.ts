@@ -8,6 +8,7 @@ import { resolveDeptScope } from '../../common/middleware/deptScope'
 import { requireFeature }   from '../../common/middleware/feature'
 import { ok, fail }         from '../../common/utils/response'
 import * as svc             from './hr-lifecycle.service'
+import { getOwnAnniversary } from './anniversary.service'
 import { notifyAdminsLine, notifyEmployeeLine } from '../notifications/line-push.service'
 
 const ADMIN_ROLES  = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'DEPT_HEAD'] as const
@@ -169,6 +170,15 @@ export async function hrLifecycleRoutes(app: FastifyInstance) {
     if (!requireOwnEmployeeId(req, reply)) return
     const done = await svc.acknowledgeDisciplinary(req.tenantId, req.params.recId, req.employeeId)
     return done ? ok(null, 'รับทราบแล้ว') : reply.code(404).send(fail('NOT_FOUND', 'ไม่พบรายการ หรือรับทราบไปแล้ว'))
+  })
+
+  // แจ้ง "ใกล้ครบ 1 ปี" ให้พนักงานเห็นของตัวเอง (ล่วงหน้า 10 วัน) — ไม่ผูก feature ใดเพราะเป็นข้อมูลอายุงานพื้นฐาน
+  app.get('/employee/anniversary', {
+    preHandler: [tenantMiddleware],
+    schema: { tags: ['Employee'], summary: 'แจ้งเตือนครบ 1 ปีของฉัน (LIFF) — null ถ้าไม่อยู่ในช่วงแจ้ง', security: [{ oauth2: [] }] },
+  }, async (req: any, reply) => {
+    if (!requireOwnEmployeeId(req, reply)) return
+    return ok(await getOwnAnniversary(req.tenantId, req.employeeId))
   })
 
   // ═══ ลาออก (feature: resignation) ═══════════════════════════════════════

@@ -153,7 +153,9 @@ export async function authRoutes(app: FastifyInstance) {
         return { success: false, error: { code: 'AUTH_FAILED', message: 'Invalid token' } }
       }
       const accessToken = createAccessToken(app, user)
-      return { success: true, data: { accessToken } }
+      // ออก refresh token ใหม่ด้วย (อายุนับใหม่) — คนที่ใช้งานอยู่ต่อเนื่องจึงไม่ต้องล็อกอินใหม่ จะหลุดก็ต่อเมื่อไม่ได้เปิดเกิน JWT_REFRESH_EXPIRES (7 วัน)
+      const refreshToken = createRefreshToken(app, user)
+      return { success: true, data: { accessToken, refreshToken } }
     } catch (error: any) {
       reply.code(401)
       return { success: false, error: { code: 'AUTH_FAILED', message: error?.message || 'Invalid token' } }

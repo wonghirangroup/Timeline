@@ -738,7 +738,7 @@ export async function listWorkedOnOwnDayOffAlerts(tenantId: string, scopedEmploy
 }
 
 export async function resolveWorkedOnOwnDayOffAlert(tenantId: string, attendanceId: string, data: {
-  action: 'RESCHEDULE' | 'COMPENSATE' | 'VACATION' | 'REPLACE'
+  action: 'RESCHEDULE' | 'COMPENSATE' | 'VACATION' | 'REPLACE' | 'DISMISS'
   resolvedBy: string
   note?: string
   compensateDays?: number
@@ -752,6 +752,21 @@ export async function resolveWorkedOnOwnDayOffAlert(tenantId: string, attendance
   })
   if (!record) return null
   if (record.weekly_off_resolved) throw new Error('ALREADY_RESOLVED')
+
+  if (data.action === 'DISMISS') {
+    // HR แก้ไขเองนอกระบบแล้ว (หรือไม่ต้องทำอะไร) — แค่ปิดรายการแจ้งเตือน ไม่แตะวันหยุด/พักร้อน
+    // เก็บ weekly_off_resolution = null จึงไม่นับเป็นวันชดเชย (ดู countEffectiveOffDays) ไม่ต้องเพิ่ม enum/migration
+    return prisma.attendanceRecord.update({
+      where: { id: attendanceId },
+      data: {
+        weekly_off_resolved:     true,
+        weekly_off_resolution:   null,
+        weekly_off_resolved_by:  data.resolvedBy,
+        weekly_off_resolved_at:  new Date(),
+        weekly_off_resolve_note: data.note ?? 'แก้ไขแล้ว — ลบรายการแจ้งเตือน',
+      },
+    })
+  }
 
   if (data.action === 'RESCHEDULE') {
     // ลืมว่าวันนี้หยุด — ยกเลิกวันหยุดเดิมที่จองไว้วันนี้ คืนสิทธิ์ให้ไปจองวันใหม่แทน

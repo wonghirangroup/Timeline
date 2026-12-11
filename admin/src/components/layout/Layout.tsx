@@ -8,6 +8,7 @@ import { api } from '../../lib/axios'
 import { useAuthStore } from '../../stores/authStore'
 import ForcedPasswordChange from './ForcedPasswordChange'
 import HelpBot from '../shared/HelpBot'
+import NewYearVacationPrompt from './NewYearVacationPrompt'
 
 // ซ่อนปุ่มบอทถามวิธีใช้ไว้ชั่วคราว (user สั่ง 2026-12-11) — เปลี่ยนเป็น true เพื่อเปิดกลับ
 // (ฝั่ง server และหัวข้อคู่มือ help-bot ยังอยู่ครบ แค่ไม่ได้แสดงใน UI)
@@ -122,6 +123,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </div>
 
       {mustChangePassword ? <ForcedPasswordChange /> : (HELP_BOT_ENABLED ? <HelpBot /> : null)}
+      {!mustChangePassword && <NewYearVacationPrompt />}
     </div>
   )
 }

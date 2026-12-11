@@ -10,6 +10,7 @@ import { prisma } from '../../common/utils/prisma'
 import { isFeatureEnabled } from '../../common/utils/features'
 import { listExpiringDocuments, listProbationDue } from '../hr-lifecycle/hr-lifecycle.service'
 import { listWorkedOnOwnDayOffAlerts } from '../weekly-off/weekly-off.service'
+import { listAnniversaryDue, ANNIVERSARY_YEARS } from '../hr-lifecycle/anniversary.service'
 
 export type NotifSeverity = 'action' | 'warn' | 'info'
 
@@ -55,7 +56,7 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
   const [
     pendingLeave, pendingOt, pendingResign, pendingWeeklyOff,
     workedOwnOff, swaps,
-    expiringDocs, probationDue,
+    expiringDocs, probationDue, anniversaryDue,
     pendingDocs,
     cLeave, cOt, cResign, cWeeklyOff, cDoc,
   ] = await Promise.all([
@@ -82,6 +83,7 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
     }),
     feat('employee_documents') ? listExpiringDocuments(tenantId, 45, scopedEmployeeIds).catch(() => []) : Promise.resolve([]),
     feat('probation') ? listProbationDue(tenantId, 14, scopedEmployeeIds).catch(() => []) : Promise.resolve([]),
+    listAnniversaryDue(tenantId, scopedEmployeeIds).catch(() => []),
     feat('document_request')
       ? prisma.documentRequest.findMany({
           where: { tenant_id: tenantId, status: 'PENDING', ...empScope },
@@ -208,6 +210,18 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
     })
   }
 
+  for (const emp of anniversaryDue) {
+    const { days_left, date } = emp.info
+    items.push({
+      id: `anniv:${emp.id}:${date}`, kind: 'work_anniversary', severity: 'warn',
+      title: days_left > 0 ? `ใกล้ครบ ${ANNIVERSARY_YEARS} ปี` : `ครบ ${ANNIVERSARY_YEARS} ปีแล้ว`,
+      detail: `${empName(emp)} · ${days_left > 0 ? `อีก ${days_left} วัน` : days_left === 0 ? 'วันนี้' : `เมื่อ ${-days_left} วันก่อน`} (${d(new Date(date + 'T00:00:00Z'))})`,
+      link: `/employee/${emp.id}?tab=hr`,
+      employee_id: emp.id, employee_name: empName(emp),
+      at: new Date(date + 'T00:00:00Z').toISOString(),
+    })
+  }
+
   const RANK: Record<NotifSeverity, number> = { action: 0, warn: 1, info: 2 }
   items.sort((x, y) => RANK[x.severity] - RANK[y.severity] || (x.at < y.at ? 1 : -1))
 
@@ -223,7 +237,7 @@ export async function listAdminNotifications(tenantId: string, scopedEmployeeIds
       ot: cOt,
       resignation: cResign,
       document_request: cDoc,
-      employee: expiringDocs.length + probationDue.length,
+      employee: expiringDocs.length + probationDue.length + anniversaryDue.length,
     },
   }
 }
