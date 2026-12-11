@@ -4,7 +4,7 @@ import {
   ClipboardCheck, CalendarDays, FileClock, BarChart2,
   Megaphone, Settings, LogOut, X, ChevronLeft, ChevronRight,
   Pencil, Trash2, CheckCircle2, XCircle, MoreHorizontal, MapPin, Table2, DoorOpen, FileText,
-  TrendingUp, CalendarOff, MessageCircle, BookOpen, ShieldCheck,
+  TrendingUp, CalendarOff, MessageCircle, BookOpen, ShieldCheck, CalendarRange,
 } from 'lucide-react'
 import { useAuthStore } from '../../stores/authStore'
 import { useNotifications } from '../../hooks/useNotifications'
@@ -68,6 +68,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { path: '/report/executive',     label: 'รายงานผู้บริหาร',        permKey: 'report_executive',      icon: <TrendingUp   size={16}/> },
       { path: '/report/employee',      label: 'รายงานพนักงาน',          permKey: 'report_employee',       icon: <Users        size={16}/> },
+      { path: '/report/annual',        label: 'รายงานประจำปี',          permKey: 'report_employee',       icon: <CalendarRange size={16}/> },
       { path: '/report',               label: 'รายงานการเช็คอิน',       permKey: 'report_checkin',        icon: <BarChart2    size={16}/> },
       { path: '/report/branch',        label: 'รายงานสาขา',             permKey: 'report_branch',         icon: <Building2    size={16}/> },
       { path: '/report/holiday',       label: 'รายงานวันหยุด',          permKey: 'report_holiday',        icon: <CalendarOff  size={16}/> },

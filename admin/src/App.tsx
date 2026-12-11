@@ -11,6 +11,7 @@ import LeavePage            from './pages/leave'
 import ReportPage           from './pages/report'
 import BranchReportPage     from './pages/report/branch'
 import EmployeeReportPage   from './pages/report/employee'
+import AnnualReportPage     from './pages/report/annual'
 import HolidayReportPage    from './pages/report/holiday'
 import LeaveReportPage      from './pages/report/leave'
 import ExecutiveReportPage  from './pages/report/executive'
@@ -65,6 +66,7 @@ function AdminRoutes() {
         {/* หมวดรายงานใหม่ (feedback 2026-09-22) — ครบทั้ง 7 หมวดแล้ว */}
         <Route path="/report/executive"     element={<ExecutiveReportPage />} />
         <Route path="/report/employee"      element={<EmployeeReportPage />} />
+        <Route path="/report/annual"        element={<AnnualReportPage />} />
         <Route path="/report/branch"        element={<BranchReportPage />} />
         <Route path="/report/holiday"       element={<HolidayReportPage />} />
         <Route path="/report/leave"         element={<LeaveReportPage />} />

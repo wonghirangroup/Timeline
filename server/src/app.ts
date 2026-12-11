@@ -33,6 +33,7 @@ import { rosterTemplateRoutes } from './modules/roster-template/roster-template.
 import { usageRoutes } from './modules/usage/usage.route'
 import { registerUsageMetrics, startUsageMetricsJob } from './modules/usage/usage.metrics'
 import { dashboardRoutes } from './modules/dashboard/dashboard.route'
+import { annualReportRoutes } from './modules/annual-report/annual-report.route'
 import { notificationRoutes } from './modules/notifications/notifications.route'
 import { settingsRoutes } from './modules/settings/settings.route'
 import { firebaseSyncRoutes } from './modules/firebase-sync/firebase-sync.route'
@@ -162,6 +163,7 @@ app.register(rosterTemplateRoutes, { prefix: '/api/v1/admin' })      // ADMIN: �
 app.register(orgStructureRoutes, { prefix: '/api/v1/admin' })        // ADMIN: ผังองค์กร Division→Department→Position (ใต้กลุ่ม)
 app.register(employeeStatusTypeRoutes, { prefix: '/api/v1/admin' })  // ADMIN: สถานะพนักงาน + โควต้าวันหยุดต่อเดือน
 app.register(dashboardRoutes,    { prefix: '/api/v1/admin' })        // ADMIN: KPI สรุปตามช่วงวันที่ (Dashboard)
+app.register(annualReportRoutes, { prefix: '/api/v1/admin' })        // ADMIN: รายงานประจำปีต่อพนักงาน (ข้อมูลดิบสำหรับ KPI)
 app.register(notificationRoutes, { prefix: '/api/v1/admin' })        // ADMIN: กระดิ่งแจ้งเตือนรวม
 app.register(settingsRoutes,     { prefix: '/api/v1/admin' })        // ADMIN: การตั้งค่าบริษัท (โปรไฟล์/แบรนด์/นโยบาย)
 app.register(hrLifecycleRoutes,  { prefix: '/api/v1' })              // ADMIN: เอกสาร/ทดลองงาน/หนังสือเตือน/ลาออก + EMPLOYEE (LIFF) รับทราบ/ยื่นลาออก

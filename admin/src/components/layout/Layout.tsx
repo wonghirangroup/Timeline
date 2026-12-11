@@ -9,6 +9,10 @@ import { useAuthStore } from '../../stores/authStore'
 import ForcedPasswordChange from './ForcedPasswordChange'
 import HelpBot from '../shared/HelpBot'
 
+// ซ่อนปุ่มบอทถามวิธีใช้ไว้ชั่วคราว (user สั่ง 2026-12-11) — เปลี่ยนเป็น true เพื่อเปิดกลับ
+// (ฝั่ง server และหัวข้อคู่มือ help-bot ยังอยู่ครบ แค่ไม่ได้แสดงใน UI)
+const HELP_BOT_ENABLED = false
+
 // ── Sync enabled_features + permissions แบบเกือบ real-time ──────────────────
 // ปกติ enabledFeatures/permissions มาจาก login ครั้งเดียว — ถ้า Super Admin ปิด
 // ฟีเจอร์ หรือแอดมินแก้สิทธิ์ละเอียด (v187) ระหว่างที่ล็อกอินค้างอยู่ backend
@@ -117,7 +121,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {!isMobile && <div className="no-print"><Footer /></div>}
       </div>
 
-      {mustChangePassword ? <ForcedPasswordChange /> : <HelpBot />}
+      {mustChangePassword ? <ForcedPasswordChange /> : (HELP_BOT_ENABLED ? <HelpBot /> : null)}
     </div>
   )
 }
