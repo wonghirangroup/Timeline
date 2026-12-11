@@ -363,6 +363,7 @@ export default function DashboardPage() {
     queryKey: ['admin', 'documents', 'expiring'], enabled: featOn('employee_documents'),
     queryFn: () => api.get('/api/v1/admin/documents/expiring').then(r => r.data.data).catch(() => []),
   })
+  const [probOpen, setProbOpen] = useState(false)
   const { data: probationDue = [] } = useQuery<any[]>({
     queryKey: ['admin', 'probation', 'due'], enabled: featOn('probation'),
     queryFn: () => api.get('/api/v1/admin/probation/due').then(r => r.data.data).catch(() => []),
@@ -517,14 +518,29 @@ export default function DashboardPage() {
                 </button>
               )}
               {probationDue.length > 0 && (
-                <button onClick={() => navigate(`/employee/${probationDue[0].id}`)} className="premium-card"
-                  style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px', cursor: 'pointer', textAlign: 'left', background: '#fffbeb', border: '1.5px solid #fcd34d' }}>
-                  <div style={{ width: 38, height: 38, borderRadius: 10, background: '#fde68a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706', flexShrink: 0 }}><Target size={19}/></div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>ครบทดลองงาน — ต้องประเมิน</div>
-                    <div style={{ fontSize: '12px', color: '#d97706', fontWeight: 600, marginTop: 2 }}>{probationDue.length} คน</div>
-                  </div>
-                </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <button onClick={() => probationDue.length === 1 ? navigate(`/employee/${probationDue[0].id}?tab=hr`) : setProbOpen(o => !o)} className="premium-card"
+                    style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px', cursor: 'pointer', textAlign: 'left', background: '#fffbeb', border: '1.5px solid #fcd34d' }}>
+                    <div style={{ width: 38, height: 38, borderRadius: 10, background: '#fde68a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706', flexShrink: 0 }}><Target size={19}/></div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>ครบทดลองงาน — ต้องประเมิน</div>
+                      <div style={{ fontSize: '12px', color: '#d97706', fontWeight: 600, marginTop: 2 }}>{probationDue.length} คน{probationDue.length > 1 ? (probOpen ? ' · ซ่อนรายชื่อ' : ' · กดเพื่อดูรายชื่อ') : ''}</div>
+                    </div>
+                  </button>
+                  {probOpen && probationDue.length > 1 && (
+                    <div style={{ background: '#fff', border: '1px solid #fcd34d', borderRadius: 10, overflow: 'hidden' }}>
+                      {probationDue.map((p: any) => (
+                        <button key={p.id} onClick={() => navigate(`/employee/${p.id}?tab=hr`)}
+                          style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 10, padding: '9px 14px', background: 'none', border: 'none', borderBottom: '1px solid #fef3c7', cursor: 'pointer', textAlign: 'left', fontSize: '12.5px', color: 'var(--text-main)' }}>
+                          <span style={{ fontWeight: 600 }}>{p.nickname || p.first_name} {p.last_name}</span>
+                          <span style={{ color: (p.days_left ?? 0) < 0 ? '#dc2626' : '#d97706', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                            {p.remaining_text ? ((p.days_left ?? 0) <= 0 ? p.remaining_text : `อีก ${p.remaining_text}`) : ''}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
               {expiringDocs.length > 0 && (
                 <button onClick={() => navigate(`/employee/${expiringDocs[0].employee.id}`)} className="premium-card"
