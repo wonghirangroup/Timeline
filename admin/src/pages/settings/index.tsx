@@ -443,7 +443,7 @@ function CompanyProfileTab() {
 
       <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #E6ECF4' }}>
         <p style={{ fontSize: '12.5px', fontWeight: 700, color: '#111827', margin: '0 0 2px' }}>ทดลองงาน</p>
-        <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', margin: '0 0 10px' }}>ตั้งว่าผ่านโปรเมื่อครบกี่เดือนนับจากวันเริ่มงาน ระบบจะแจ้งเตือนล่วงหน้า 30 วัน พร้อมบอกว่าอีกกี่เดือนกี่วัน (ใช้กับคนที่ยังไม่ได้กรอกวันครบทดลองงานเอง · เว้นว่าง = ปิด)</p>
+        <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', margin: '0 0 10px' }}>ตั้งว่าผ่านโปรเมื่อครบกี่เดือนนับจากวันเริ่มงาน ระบบจะแจ้งเตือนล่วงหน้า 1 สัปดาห์ พร้อมบอกว่าอีกกี่เดือนกี่วัน (ใช้กับคนที่ยังไม่ได้กรอกวันครบทดลองงานเอง · เว้นว่าง = ปิด)</p>
         <div style={{ maxWidth: 260 }}>
           <label style={fieldLabel}>ผ่านโปรเมื่อครบ (เดือน)</label>
           <input type="number" min={1} max={12} style={inputStyle} value={form.probation_months} disabled={readOnly} onChange={e => setForm(f => ({ ...f, probation_months: e.target.value }))} placeholder="เช่น 3 หรือ 4" />

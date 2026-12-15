@@ -15,6 +15,7 @@ import Pagination from '../../components/ui/Pagination'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { useToast } from '../../components/ui/Toast'
 import { deptName } from '../../lib/format'
+import { probationInfo } from '../../lib/probation'
 import { useAuthStore } from '../../stores/authStore'
 import HrLifecyclePanel from '../../components/shared/HrLifecyclePanel'
 import EmployeeDocsTab from '../hr-documents/EmployeeDocsTab'
@@ -861,7 +862,14 @@ function InfoSection({ title, children }: { title: string; children: ReactNode }
   )
 }
 
+// สถานะทดลองงาน (ใช้วันครบที่กรอกไว้ ไม่มีก็คำนวณจากนโยบายบริษัทกี่เดือน)
+function useProbInfo(emp: any) {
+  const { data } = useQuery<{ probation_months: number | null }>({ queryKey: ['tenant-settings'], queryFn: () => axios.get('/api/v1/admin/tenant-settings').then(r => r.data.data) })
+  return emp ? probationInfo(emp, data?.probation_months) : null
+}
+
 function InfoTab({ emp, onResetLine }: { emp: any; onResetLine: () => void }) {
+  const probInfo = useProbInfo(emp)
   const rows = [
     { label: 'รหัสพนักงาน',   value: emp.employee_code,  mono: true },
     { label: 'คำนำหน้า',      value: emp.prefix || '—' },
@@ -880,7 +888,7 @@ function InfoTab({ emp, onResetLine }: { emp: any; onResetLine: () => void }) {
     { label: 'เงินเดือน',      value: emp.salary ? `${Number(emp.salary).toLocaleString()} บาท` : '—' },
     { label: 'วันที่เริ่มงาน', value: thDate(emp.hired_at) },
     { label: 'อายุงาน',       value: tenureFrom(emp.hired_at) },
-    { label: 'สถานะ',         value: emp.is_active ? 'ปฏิบัติงานอยู่' : 'ไม่ได้ปฏิบัติงาน' },
+    { label: 'สถานะ',         value: (emp.is_active ? 'ปฏิบัติงานอยู่' : 'ไม่ได้ปฏิบัติงาน') + (probInfo ? ` · ${probInfo.label}` : '') },
   ]
 
   const addrCurrent = emp.address_current ?? emp.address_id // ไม่ตั้งที่อยู่ปัจจุบันแยก = ใช้ตามบัตรประชาชน
@@ -1014,6 +1022,7 @@ export default function EmployeeDetailPage() {
   })
 
   const emp = data
+  const probInfo = useProbInfo(emp)
 
   function handleSendInvite() {
     setInviteSent(true)
@@ -1135,6 +1144,7 @@ export default function EmployeeDetailPage() {
               {emp.department && <span style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}><Folder size={13}/>{deptName(emp.department)}</span>}
               {emp.phone && <span style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}><Phone size={13}/>{emp.phone}</span>}
               {emp.hired_at && <span style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}><CalendarDays size={13}/>เริ่มงาน {thDate(emp.hired_at)} ({tenureFrom(emp.hired_at)})</span>}
+              {probInfo && (() => { const c = { ok: ['#dcfce7', '#15803d'], warn: ['#fef3c7', '#92400e'], late: ['#fee2e2', '#dc2626'], bad: ['#fee2e2', '#dc2626'] }[probInfo.tone]; return <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: c[0], color: c[1] }}>{probInfo.label}</span> })()}
             </div>
 
             {emp.branch && (

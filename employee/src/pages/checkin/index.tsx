@@ -857,7 +857,7 @@ export default function CheckinPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: '#F0F9FF', border: '1px solid #BAE6FD', marginBottom: 20 }}>
                 <Sparkles size={18} color="#0284C7" style={{ flexShrink: 0 }} />
                 <div style={{ fontSize: '0.8rem', color: '#0369A1', fontWeight: 600, lineHeight: 1.5 }}>
-                  วันนี้เป็นวันหยุดของคุณ — ถ้ามาทำงานยังเช็คอินได้ปกติ แต่จะไม่นับสาย/ขาด
+                  วันนี้เป็นวันหยุดของคุณ — ถ้ามาทำงานยังเช็คอินได้ แต่ถ้าเกินเวลาเริ่มกะจะนับสาย/ขาดตามปกติ
                 </div>
               </div>
             )

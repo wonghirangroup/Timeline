@@ -78,8 +78,8 @@ async function resolveDayRule(tenantId: string, employeeId: string, date: Date):
   return { rule: 'WORK' }
 }
 
-// ปรับผล late/absent ตาม day rule — OFF ยกเว้นทั้งหมด, OFFSITE ปล่อยตามคำนวณปกติ
-// แค่แนบหมายเหตุ, WORK ไม่ยุ่งอะไรเลย
+// ปรับผล late/absent ตาม day rule — OFF: ยังคำนวณสาย/ขาดตามเวลากะตามปกติ (ผู้ใช้สั่ง 2026-12-14:
+// มาเช็คอินในวันหยุดแล้วเกินเวลากะก็ต้องสาย) แค่แนบหมายเหตุบอกว่าเป็นวันหยุด · OFFSITE แนบหมายเหตุ · WORK ไม่ยุ่ง
 function applyDayRule(late: LateStatus, dayRule: DayRuleResult): { late: LateStatus; dayRuleNote?: string } {
   if (dayRule.rule === 'OFF') {
     const reason = dayRule.holidayName
@@ -87,7 +87,7 @@ function applyDayRule(late: LateStatus, dayRule: DayRuleResult): { late: LateSta
       : dayRule.source === 'WEEKLY_OFF'
         ? 'วันหยุดที่จองไว้เอง (รอ HR ตรวจสอบ)'
         : 'วันหยุดประจำตามสถานะพนักงาน'
-    return { late: { is_late: false, late_level: 0, late_minutes: 0, is_absent: false }, dayRuleNote: `เช็คอินในวันหยุด — ${reason} ไม่นับสาย/ขาด` }
+    return { late, dayRuleNote: `เช็คอินในวันหยุด — ${reason} · นับสาย/ขาดตามเวลากะ` }
   }
   if (dayRule.rule === 'OFFSITE') {
     return { late, dayRuleNote: 'วันนี้กำหนดให้ทำงานนอกสถานที่ตามสถานะพนักงาน' }

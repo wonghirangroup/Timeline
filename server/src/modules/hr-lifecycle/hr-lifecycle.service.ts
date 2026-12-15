@@ -105,10 +105,10 @@ export async function setProbation(tenantId: string, employeeId: string, data: {
 }
 
 // พนักงานที่ครบทดลองงานภายใน N วัน และยังไม่ได้ประเมิน — การ์ดเตือน Dashboard
-// แจ้ง "ใกล้ครบทดลองงาน" ล่วงหน้ากี่วัน และคนที่วันครบ "ตามนโยบายบริษัท" เลยมาแล้วไม่เกินกี่วันถึงยังเตือน
+// แจ้ง "ใกล้ครบทดลองงาน" ล่วงหน้ากี่วัน (1 สัปดาห์) และคนที่วันครบ "ตามนโยบายบริษัท" เลยมาแล้วไม่เกินกี่วันถึงยังเตือน
 // (วันครบที่แอดมินกรอกเองไม่มีเพดานย้อนหลัง — ค้างจนกว่าจะบันทึกผล ส่วนวันที่คำนวณจากนโยบายจำกัด
 // ไม่ให้พนักงานเก่าที่เริ่มงานมานานแล้วโผล่เต็มกระดิ่ง)
-export const PROBATION_NOTICE_DAYS = 30
+export const PROBATION_NOTICE_DAYS = 7
 export const PROBATION_POLICY_OVERDUE_DAYS = 30
 
 export async function listProbationDue(tenantId: string, withinDays = PROBATION_NOTICE_DAYS, scoped?: string[]) {
