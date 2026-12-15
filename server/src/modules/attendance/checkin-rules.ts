@@ -118,9 +118,11 @@ export function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: 
 // สาขาโหมด BLOCK + ปักพิกัดไว้ แต่คำขอเช็คอินไม่มีพิกัดมา (พนักงานปิด GPS/ไม่กดอนุญาต/หมดเวลา) → ต้องปฏิเสธ ไม่งั้นข้ามการตรวจรัศมีได้เฉยๆ
 // สาขาโหมด WARN ปล่อยผ่านเหมือนเดิม (ไม่บล็อกคนที่ GPS มีปัญหา)
 export function isGpsRequiredButMissing(
-  branch: { lat: unknown; lng: unknown; geo_mode: 'WARN' | 'BLOCK' },
+  branch: { lat: unknown; lng: unknown; geo_mode: 'WARN' | 'BLOCK'; require_location_for_scan?: boolean },
   gps: { gps_lat?: number | null; gps_lng?: number | null },
 ): boolean {
+  // สาขาที่เปิด "ต้องอนุญาตตำแหน่งก่อนสแกน" → ไม่มีพิกัดมา = ปฏิเสธเสมอ (ไม่ขึ้นกับโหมด/ว่าสาขาปักพิกัดหรือยัง)
+  if (branch.require_location_for_scan) return gps.gps_lat == null || gps.gps_lng == null
   return branch.geo_mode === 'BLOCK' && !!branch.lat && !!branch.lng && (gps.gps_lat == null || gps.gps_lng == null)
 }
 

@@ -70,10 +70,10 @@ export async function employeeAuthRoutes(app: FastifyInstance) {
     const employee = await prisma.employee.findFirst({
       where: { line_user_id, tenant_id: config.tenant.id, deleted_at: null, is_active: true },
       include: {
-        branch: { select: { id: true, name: true } },
+        branch: { select: { id: true, name: true, require_location_for_scan: true } },
         employee_status_type: { select: { id: true, name: true, monthly_off_quota: true, off_quota_mode: true, saturday_rule: true, sunday_rule: true, off_on_public_holiday: true } },
         admin_user: { select: { is_active: true } },
-        extra_branches: { select: { branch: { select: { id: true, name: true } } } },
+        extra_branches: { select: { branch: { select: { id: true, name: true, require_location_for_scan: true } } } },
       },
     })
     if (!employee) {
@@ -110,6 +110,8 @@ export async function employeeAuthRoutes(app: FastifyInstance) {
       feat_document_request: ff('document_request'),
       offsite_checkin_enabled: employee.offsite_checkin_enabled,
       gps_checkin_enabled: employee.gps_checkin_enabled,
+      // สาขาหลัก/สาขารองที่เช็คอินได้ มีสาขาไหนบังคับ "ต้องอนุญาตตำแหน่งก่อนสแกน" ไหม — แอปใช้ตัดสินใจก่อนเปิดกล้อง
+      require_location_for_scan: !!employee.branch?.require_location_for_scan || employee.extra_branches.some(eb => eb.branch.require_location_for_scan),
       admin_access, admin_url: admin_access ? ADMIN_APP_URL : null,
     } }, 'เข้าสู่ระบบสำเร็จ')
   })

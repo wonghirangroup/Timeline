@@ -68,6 +68,7 @@ export async function createBranch(tenantId: string, data: {
   lng?: number
   gps_radius?: number
   geo_mode?: 'WARN' | 'BLOCK'
+  require_location_for_scan?: boolean
   booking_enabled?: boolean | null
   leave_enabled?: boolean | null
   late_fine_enabled?: boolean | null
@@ -102,6 +103,7 @@ async function buildCreateData(tenantId: string, data: Parameters<typeof createB
       lng: data.lng,
       gps_radius: data.gps_radius ?? 200,
       geo_mode: data.geo_mode ?? 'WARN',
+      require_location_for_scan: data.require_location_for_scan ?? false,
       booking_enabled: data.booking_enabled ?? null,
       leave_enabled: data.leave_enabled ?? null,
       late_fine_enabled: data.late_fine_enabled ?? null,
@@ -127,7 +129,7 @@ export async function getBranchQrUrl(tenantId: string, branchId: string): Promis
 export async function updateBranch(
   tenantId: string,
   id: string,
-  data: { name?: string; branch_code?: string; location?: string; lat?: number | null; lng?: number | null; gps_radius?: number; geo_mode?: 'WARN' | 'BLOCK'; is_active?: boolean; booking_enabled?: boolean | null; leave_enabled?: boolean | null; late_fine_enabled?: boolean | null; absent_fine_enabled?: boolean | null; monthly_total_cap?: number | null; saturday_rule?: 'WORK' | 'OFF' | 'OFFSITE' | null; sunday_rule?: 'WORK' | 'OFF' | 'OFFSITE' | null; booking_quota?: number | null },
+  data: { name?: string; branch_code?: string; location?: string; lat?: number | null; lng?: number | null; gps_radius?: number; geo_mode?: 'WARN' | 'BLOCK'; require_location_for_scan?: boolean; is_active?: boolean; booking_enabled?: boolean | null; leave_enabled?: boolean | null; late_fine_enabled?: boolean | null; absent_fine_enabled?: boolean | null; monthly_total_cap?: number | null; saturday_rule?: 'WORK' | 'OFF' | 'OFFSITE' | null; sunday_rule?: 'WORK' | 'OFF' | 'OFFSITE' | null; booking_quota?: number | null },
 ) {
   const patch = { ...data }
   if ('branch_code' in patch) {

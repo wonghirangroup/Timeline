@@ -213,4 +213,9 @@ describe('isGpsRequiredButMissing', () => {
   it('สาขาไม่ได้ปักพิกัด → ไม่บล็อก', () => {
     expect(isGpsRequiredButMissing({ lat: null, lng: null, geo_mode: 'BLOCK' }, {})).toBe(false)
   })
+  it('เปิด require_location_for_scan → ไม่มีพิกัดต้องปฏิเสธแม้ WARN/สาขายังไม่ปักพิกัด', () => {
+    const b = { lat: null, lng: null, geo_mode: 'WARN' as const, require_location_for_scan: true }
+    expect(isGpsRequiredButMissing(b, {})).toBe(true)
+    expect(isGpsRequiredButMissing(b, { gps_lat: 13.7, gps_lng: 100.5 })).toBe(false)
+  })
 })

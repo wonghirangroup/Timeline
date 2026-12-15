@@ -576,6 +576,7 @@ export default function CheckinPage() {
   }, [employee?.id, employee?.off_quota_mode])
   const [showScanner,       setShowScanner]       = useState(false)
   const [gpsBusy,           setGpsBusy]           = useState(false) // กำลังเช็คอิน/เช็คเอาต์ด้วยพิกัด
+  const scanPosRef  = useRef<{ gps_lat: number; gps_lng: number; at: number } | null>(null) // ตำแหน่งที่ได้ตอนกดสแกน (สาขาที่บังคับ)
   const [scanAction,        setScanAction]        = useState<'checkin' | 'checkout'>('checkin')
   const [preview,           setPreview]           = useState<ShiftPreview | null>(null)
   const [shiftWarning,      setShiftWarning]      = useState<{ detected: { name: string; start_time: string }; own: { id: string; name: string; start_time: string } } | null>(null)
@@ -694,6 +695,21 @@ export default function CheckinPage() {
   const openScanner = useCallback(async (action: 'checkin' | 'checkout') => {
     if (!employee || preview) return
     setError(null)
+    // สาขาที่ตั้ง "ต้องอนุญาตตำแหน่งก่อนสแกน" — ขอตำแหน่งก่อนเปิดกล้อง ไม่ได้ = ไม่เปิด (เฉพาะเช็คอิน)
+    if (action === 'checkin' && employee.require_location_for_scan) {
+      try {
+        const pos = await new Promise<GeolocationPosition>((res, rej) =>
+          navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }),
+        )
+        scanPosRef.current = { gps_lat: pos.coords.latitude, gps_lng: pos.coords.longitude, at: Date.now() }
+      } catch (e: any) {
+        scanPosRef.current = null
+        setError(e?.code === 1
+          ? 'สาขาของคุณต้องอนุญาตตำแหน่งก่อนสแกน — เปิด Location ในมือถือ และอนุญาตให้ LINE ใช้ตำแหน่ง แล้วกดสแกนใหม่'
+          : 'หาตำแหน่งไม่เจอ — ออกมาที่โล่ง เปิด GPS แล้วกดสแกนใหม่')
+        return
+      }
+    }
     setScanAction(action)
     if (await isInLiff()) {
       try {
@@ -722,6 +738,8 @@ export default function CheckinPage() {
           )
           gps = { gps_lat: pos.coords.latitude, gps_lng: pos.coords.longitude }
         } catch { /* GPS optional */ }
+        // ขอใหม่ไม่ได้ แต่ได้ตำแหน่งตอนกดสแกน (ไม่เกิน 5 นาที) → ใช้ตำแหน่งนั้น
+        if (!gps && scanPosRef.current && Date.now() - scanPosRef.current.at < 5 * 60_000) gps = { gps_lat: scanPosRef.current.gps_lat, gps_lng: scanPosRef.current.gps_lng }
 
         const res = await api.post('/employee/attendance/check-in-scan', {
           employee_id: employee.id,

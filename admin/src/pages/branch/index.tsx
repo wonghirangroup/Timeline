@@ -29,6 +29,7 @@ interface ApiBranch {
   lng: string | null
   gps_radius: number
   geo_mode: 'WARN' | 'BLOCK'
+  require_location_for_scan?: boolean
   is_active: boolean
   created_at: string
   group_id?: string | null
@@ -345,7 +346,7 @@ export default function BranchPage() {
   const [qrTarget, setQrTarget]   = useState<ApiBranch | null>(null)
   const [editTarget, setEditTarget] = useState<ApiBranch | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ApiBranch | null>(null)
-  const [form, setForm]           = useState({ name: '', branch_code: '', location: '', lat: '', lng: '', gps_radius: '200', geo_mode: 'WARN' as 'WARN' | 'BLOCK', booking_enabled: null as boolean | null, leave_enabled: null as boolean | null, late_fine_enabled: null as boolean | null, absent_fine_enabled: null as boolean | null, monthly_total_cap: '', saturday_rule: null as BrDayRule | null, sunday_rule: null as BrDayRule | null, booking_quota: '' })
+  const [form, setForm]           = useState({ name: '', branch_code: '', location: '', lat: '', lng: '', gps_radius: '200', geo_mode: 'WARN' as 'WARN' | 'BLOCK', require_location_for_scan: false, booking_enabled: null as boolean | null, leave_enabled: null as boolean | null, late_fine_enabled: null as boolean | null, absent_fine_enabled: null as boolean | null, monthly_total_cap: '', saturday_rule: null as BrDayRule | null, sunday_rule: null as BrDayRule | null, booking_quota: '' })
 
   const [tourActive, setTourActive] = React.useState(false)
   useEffect(() => { if (tourActive) setPage(1) }, [tourActive])
@@ -458,7 +459,7 @@ export default function BranchPage() {
   }
 
   const openAdd = () => {
-    setForm({ name: '', branch_code: '', location: '', lat: '', lng: '', gps_radius: '200', geo_mode: 'WARN', booking_enabled: null, leave_enabled: null, late_fine_enabled: null, absent_fine_enabled: null, monthly_total_cap: '', saturday_rule: null, sunday_rule: null, booking_quota: '' })
+    setForm({ name: '', branch_code: '', location: '', lat: '', lng: '', gps_radius: '200', geo_mode: 'WARN', require_location_for_scan: false, booking_enabled: null, leave_enabled: null, late_fine_enabled: null, absent_fine_enabled: null, monthly_total_cap: '', saturday_rule: null, sunday_rule: null, booking_quota: '' })
     setEditTarget(null)
     setStep(1)
     setShowInfo(false)
@@ -468,7 +469,7 @@ export default function BranchPage() {
   }
 
   const openEdit = (b: ApiBranch) => {
-    setForm({ name: b.name, branch_code: b.branch_code ?? '', location: b.location ?? '', lat: b.lat ?? '', lng: b.lng ?? '', gps_radius: String(b.gps_radius ?? 200), geo_mode: b.geo_mode ?? 'WARN', booking_enabled: b.booking_enabled ?? null, leave_enabled: b.leave_enabled ?? null, late_fine_enabled: b.late_fine_enabled ?? null, absent_fine_enabled: b.absent_fine_enabled ?? null, monthly_total_cap: b.monthly_total_cap != null ? String(b.monthly_total_cap) : '', saturday_rule: b.saturday_rule ?? null, sunday_rule: b.sunday_rule ?? null, booking_quota: b.booking_quota == null ? '' : String(b.booking_quota) })
+    setForm({ name: b.name, branch_code: b.branch_code ?? '', location: b.location ?? '', lat: b.lat ?? '', lng: b.lng ?? '', gps_radius: String(b.gps_radius ?? 200), geo_mode: b.geo_mode ?? 'WARN', require_location_for_scan: b.require_location_for_scan ?? false, booking_enabled: b.booking_enabled ?? null, leave_enabled: b.leave_enabled ?? null, late_fine_enabled: b.late_fine_enabled ?? null, absent_fine_enabled: b.absent_fine_enabled ?? null, monthly_total_cap: b.monthly_total_cap != null ? String(b.monthly_total_cap) : '', saturday_rule: b.saturday_rule ?? null, sunday_rule: b.sunday_rule ?? null, booking_quota: b.booking_quota == null ? '' : String(b.booking_quota) })
     setEditTarget(b)
     setStep(1)
     setShowInfo(false)
@@ -567,6 +568,7 @@ export default function BranchPage() {
       lng: form.lng ? parseFloat(form.lng) : undefined,
       gps_radius: parseInt(form.gps_radius) || 200,
       geo_mode: form.geo_mode,
+      require_location_for_scan: form.require_location_for_scan,
       booking_enabled: form.booking_enabled,
       leave_enabled: form.leave_enabled,
       late_fine_enabled: form.late_fine_enabled,
@@ -1220,6 +1222,14 @@ export default function BranchPage() {
                         ? <><Ban size={15} style={{ flexShrink: 0, marginTop: 2 }} /> <span>BLOCK: พนักงานจะเช็คอินไม่ได้ถ้าอยู่นอกพื้นที่ — ต้องสแกน QR ที่สาขาเท่านั้น</span></>
                         : <><AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} /> <span>WARN: เช็คอินได้แม้อยู่นอกพื้นที่ แต่จะบันทึกว่า "นอกพื้นที่" ไว้ในรายงาน</span></>}
                     </div>
+
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 16px', background: '#f9fafb', borderRadius: 10, border: '1px solid #e5e7eb', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={form.require_location_for_scan} onChange={e => setForm(f => ({ ...f, require_location_for_scan: e.target.checked }))} style={{ marginTop: 3 }} />
+                      <span style={{ fontSize: '13px', color: '#374151', lineHeight: 1.5 }}>
+                        <b>ต้องอนุญาตตำแหน่งก่อนสแกน</b><br />
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>พนักงานของสาขานี้ถ้าไม่อนุญาตตำแหน่ง (หรือมือถือจับตำแหน่งไม่ได้) จะเปิดกล้องสแกนเช็คอินไม่ได้ — ทำให้ทุกรายการเช็คอินมีพิกัด · ปิดไว้ = เช็คอินได้แม้ไม่มีพิกัด</span>
+                      </span>
+                    </label>
 
                     {/* Summary */}
                     <div style={{ padding: '14px 16px', background: '#f9fafb', borderRadius: 10, border: '1px solid #e5e7eb', fontSize: '13px' }}>
