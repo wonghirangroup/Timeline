@@ -79,3 +79,34 @@ export async function rejectOtRequest(
   })
   return count.count > 0
 }
+
+// แอดมิน/หัวหน้าแผนกเพิ่ม OT แทนพนักงาน — status APPROVED = บันทึกว่าอนุมัติแล้วเลย (ลงชื่อผู้อนุมัติ+เวลา)
+// scopedEmployeeIds: DEPT_HEAD เพิ่มได้เฉพาะคนในแผนกที่ดูแล
+export async function createOtRequestByAdmin(
+  tenantId: string,
+  reviewerId: string,
+  data: { employee_id: string; date: string; start_time: string; end_time: string; hours: number; reason?: string; status?: 'PENDING' | 'APPROVED' },
+  scopedEmployeeIds?: string[],
+) {
+  if (scopedEmployeeIds && !scopedEmployeeIds.includes(data.employee_id)) throw new Error('EMPLOYEE_NOT_FOUND')
+  const employee = await prisma.employee.findFirst({
+    where: { id: data.employee_id, tenant_id: tenantId, deleted_at: null },
+    select: { id: true },
+  })
+  if (!employee) throw new Error('EMPLOYEE_NOT_FOUND')
+  const approved = data.status === 'APPROVED'
+  return prisma.otRequest.create({
+    data: {
+      tenant_id:   tenantId,
+      request_no:  await nextRequestNo(tenantId, 'OT'),
+      employee_id: data.employee_id,
+      date:        new Date(data.date + 'T00:00:00.000Z'),
+      start_time:  data.start_time,
+      end_time:    data.end_time,
+      hours:       data.hours,
+      reason:      data.reason || null,
+      status:      approved ? 'APPROVED' : 'PENDING',
+      ...(approved ? { reviewed_by: reviewerId, reviewed_at: new Date() } : {}),
+    },
+  })
+}

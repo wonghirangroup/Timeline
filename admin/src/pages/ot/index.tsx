@@ -202,10 +202,24 @@ export default function OtPage() {
   const selectedEmp = employees.find(e => e.id === addForm.employee_id) ?? null
   const addHours    = calcHours(addForm.start_time, addForm.end_time)
 
-  const doAddOt = () => {
-    showToast('warning', 'ฟีเจอร์เพิ่ม OT ต้องการ backend endpoint — ยังไม่รองรับ')
-    setShowAddModal(false)
-  }
+  const addMutation = useMutation({
+    mutationFn: () => api.post('/api/v1/admin/ot-requests', {
+      employee_id: addForm.employee_id,
+      date: addForm.date,
+      start_time: addForm.start_time,
+      end_time: addForm.end_time,
+      hours: addHours,
+      reason: addForm.note.trim() || undefined,
+      status: addForm.status,
+    }).then(r => r.data),
+    onSuccess: () => {
+      invalidate()
+      showToast('success', addForm.status === 'APPROVED' ? 'เพิ่ม OT (อนุมัติแล้ว) เรียบร้อย' : 'เพิ่ม OT เรียบร้อย — รอพิจารณา')
+      setShowAddModal(false)
+    },
+    onError: (e: any) => showToast('error', e?.response?.data?.error?.message ?? 'เพิ่ม OT ไม่สำเร็จ'),
+  })
+  const doAddOt = () => { if (!addMutation.isPending) addMutation.mutate() }
 
   // วันจันทร์ของสัปดาห์ปัจจุบัน (2026-05-25)
   const currentWeekStart = getMondayOf(new Date().toISOString().slice(0, 10))
@@ -857,27 +871,6 @@ export default function OtPage() {
               <span style={{ fontWeight: 700, fontSize: '15px', color: '#15803d' }}>{addHours} ชม.</span>
             </div>
 
-            {/* Multiplier */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151', display: 'block', marginBottom: 6 }}>ตัวคูณ OT</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {[1.0, 1.5, 2.0].map(m => (
-                  <button
-                    key={m}
-                    onClick={() => setAddForm(f => ({ ...f, multiplier: m }))}
-                    style={{
-                      flex: 1, padding: '9px 0', borderRadius: 8, fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-                      border: addForm.multiplier === m ? '1.5px solid #244B83' : '1px solid #e5e7eb',
-                      background: addForm.multiplier === m ? '#F4F6F9' : '#fff',
-                      color: addForm.multiplier === m ? '#244B83' : 'var(--text-muted)',
-                    }}
-                  >
-                    {m}×
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Status */}
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151', display: 'block', marginBottom: 6 }}>สถานะ</label>
@@ -899,21 +892,6 @@ export default function OtPage() {
               </div>
             </div>
 
-            {/* Bank Account */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151', display: 'block', marginBottom: 5 }}>
-                เลขบัญชีธนาคาร
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 400, marginLeft: 4 }}>(สำหรับโอน OT)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="เช่น กสิกร 012-3-45678-9"
-                value={addForm.bank_account}
-                onChange={e => setAddForm(f => ({ ...f, bank_account: e.target.value }))}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
-              />
-            </div>
-
             {/* Note */}
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151', display: 'block', marginBottom: 5 }}>หมายเหตุ</label>
@@ -930,10 +908,10 @@ export default function OtPage() {
               <button onClick={() => setShowAddModal(false)} style={{ flex: 1, padding: '11px', borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', color: '#374151', fontSize: '13px', cursor: 'pointer' }}>ยกเลิก</button>
               <button
                 onClick={doAddOt}
-                disabled={!addForm.employee_id || addHours <= 0}
+                disabled={!addForm.employee_id || addHours <= 0 || addMutation.isPending}
                 style={{ flex: 1, padding: '11px', borderRadius: 8, border: 'none', background: !addForm.employee_id || addHours <= 0 ? '#e5e7eb' : '#244B83', color: !addForm.employee_id || addHours <= 0 ? 'var(--text-muted)' : '#fff', fontSize: '13px', fontWeight: 600, cursor: !addForm.employee_id || addHours <= 0 ? 'not-allowed' : 'pointer' }}
               >
-                บันทึก OT
+                {addMutation.isPending ? 'กำลังบันทึก…' : 'บันทึก OT'}
               </button>
             </div>
           </div>
