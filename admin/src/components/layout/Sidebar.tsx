@@ -4,7 +4,7 @@ import {
   ClipboardCheck, CalendarDays, FileClock, BarChart2,
   Megaphone, Settings, LogOut, X, ChevronLeft, ChevronRight,
   Pencil, Trash2, CheckCircle2, XCircle, MoreHorizontal, MapPin, Table2, DoorOpen, FileText,
-  TrendingUp, CalendarOff, MessageCircle, BookOpen, ShieldCheck, CalendarRange,
+  TrendingUp, CalendarOff, MessageCircle, BookOpen, ShieldCheck, CalendarRange, MapPinned,
 } from 'lucide-react'
 import { useAuthStore } from '../../stores/authStore'
 import { useNotifications } from '../../hooks/useNotifications'
@@ -48,6 +48,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { path: '/branch',       label: 'สาขา',         permKey: 'branch',      icon: <Building2 size={16}/> },
       { path: '/employee',     label: 'พนักงาน',      permKey: 'employee',    icon: <Users     size={16}/> },
+      { path: '/work-areas',   label: 'พื้นที่รับผิดชอบ', permKey: 'branch',  icon: <MapPinned size={16}/> },
       { path: '/master-data',  label: 'Master Data',  permKey: 'master_data', icon: <Table2    size={16}/>, roles: ['SUPER_ADMIN', 'ADMIN', 'EXECUTIVE'] },
     ],
   },
@@ -166,7 +167,7 @@ const TONE_SLATE: IconTone  = { bg: '#EAEEF5', fg: '#52617F' }
 const ICON_TONE: Record<string, IconTone> = {
   '/branch': TONE_TEAL, '/employee': TONE_ORANGE, '/master-data': TONE_VIOLET,
   '/shift': TONE_BLUE, '/leave': TONE_TEAL, '/offsite': TONE_ORANGE,
-  '/ot': TONE_VIOLET, '/resignations': TONE_ORANGE, '/document-requests': TONE_TEAL, '/announcement': TONE_VIOLET,
+  '/work-areas': TONE_TEAL, '/ot': TONE_VIOLET, '/resignations': TONE_ORANGE, '/document-requests': TONE_TEAL, '/announcement': TONE_VIOLET,
   '/audit-log': TONE_SLATE, '/manual': TONE_VIOLET, '/settings': TONE_SLATE,
 }
 const toneOf = (path: string): IconTone => ICON_TONE[path] ?? (path.startsWith('/report') ? TONE_BLUE : TONE_BLUE)

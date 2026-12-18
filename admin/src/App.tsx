@@ -20,6 +20,7 @@ import PolicyReportPage       from './pages/report/policy'
 import AttendancePage       from './pages/attendance'
 import SettingsPage         from './pages/settings'
 import OtPage               from './pages/ot'
+import WorkAreaPage         from './pages/work-area'
 import ManualPage            from './pages/manual'
 import OffsitePage          from './pages/offsite'
 import ShiftPage            from './pages/shift'
@@ -60,6 +61,7 @@ function AdminRoutes() {
         <Route path="/leave-balance"  element={<Navigate to="/leave" replace />} />
         <Route path="/weekly-off"     element={<Navigate to="/leave" replace />} />
         <Route path="/ot"            element={<OtPage />} />
+        <Route path="/work-areas"    element={<WorkAreaPage />} />
         <Route path="/manual"        element={<ManualPage />} />
         <Route path="/offsite"       element={<OffsitePage />} />
         <Route path="/report"        element={<ReportPage />} />

@@ -1023,6 +1023,12 @@ export default function EmployeeDetailPage() {
 
   const emp = data
   const probInfo = useProbInfo(emp)
+  // พื้นที่ที่พนักงานคนนี้ดูแล (หน้า "พื้นที่รับผิดชอบ")
+  const { data: myAreas = [] } = useQuery<{ id: string; code: string; name: string }[]>({
+    queryKey: ['work-areas', 'employee', id],
+    queryFn: () => axios.get('/api/v1/admin/work-areas', { params: { employeeId: id } }).then((r: any) => r.data.data ?? []),
+    enabled: !!id,
+  })
 
   function handleSendInvite() {
     setInviteSent(true)
@@ -1146,6 +1152,13 @@ export default function EmployeeDetailPage() {
               {emp.hired_at && <span style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}><CalendarDays size={13}/>เริ่มงาน {thDate(emp.hired_at)} ({tenureFrom(emp.hired_at)})</span>}
               {probInfo && (() => { const c = { ok: ['#dcfce7', '#15803d'], warn: ['#fef3c7', '#92400e'], late: ['#fee2e2', '#dc2626'], bad: ['#fee2e2', '#dc2626'] }[probInfo.tone]; return <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: c[0], color: c[1] }}>{probInfo.label}</span> })()}
             </div>
+
+            {myAreas.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>ดูแลพื้นที่:</span>
+                {myAreas.map(a => <span key={a.id} title={a.name} style={{ fontSize: '0.74rem', fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: '#E6ECF4', color: '#244B83' }}>{a.code} · {a.name}</span>)}
+              </div>
+            )}
 
             {emp.branch && (
               <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>

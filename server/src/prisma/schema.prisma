@@ -293,6 +293,7 @@ model Employee {
   leave_requests         LeaveRequest[]
   leave_balances         LeaveBalance[]
   ot_requests            OtRequest[]
+  work_area_assignments  WorkAreaAssignment[]
   weekly_off_requests    WeeklyOffRequest[]
   status_logs            EmployeeStatusLog[]
   shift_assignments      ShiftAssignment[]
@@ -728,6 +729,7 @@ model Branch {
   @@index([tenant_id])
   @@index([group_id])
   @@map("branches")
+  work_areas WorkArea[]
 }
 
 // สาขาเสริม/สาขารอง — พนักงาน 1 คนสังกัดสาขาหลักได้แค่ 1 สาขา (Employee.branch_id
@@ -1743,4 +1745,47 @@ model RequestCounter {
 
   @@id([tenant_id, prefix, year])
   @@map("request_counters")
+}
+
+
+// ─────────────────────────────────────────────
+// WORK AREA — พื้นที่รับผิดชอบ (เช่น ล็อก A01 ในคลัง A ของโกดัง)
+// ─────────────────────────────────────────────
+
+model WorkArea {
+  id         String    @id @default(uuid())
+  tenant_id  String
+  branch_id  String
+  zone_name  String? // กลุ่ม/คลัง เช่น "คลัง A" — ใช้จัดกลุ่มในหน้าจอ
+  code       String // รหัสล็อก เช่น A06, A10-1 — ซ้ำกันไม่ได้ในสาขาเดียวกัน
+  name       String // ชื่อ/ประเภทสินค้า เช่น "ปลั๊กไฟ"
+  sort_order Int       @default(0)
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  branch      Branch                 @relation(fields: [branch_id], references: [id])
+  assignments WorkAreaAssignment[]
+
+  @@index([tenant_id])
+  @@index([branch_id])
+  @@map("work_areas")
+}
+
+model WorkAreaAssignment {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  area_id      String
+  employee_id  String
+  is_primary   Boolean  @default(false) // ผู้ดูแลหลัก (ที่เหลือเป็นผู้ช่วย)
+  created_at   DateTime @default(now())
+
+  area     WorkArea @relation(fields: [area_id], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employee_id], references: [id])
+
+  @@unique([area_id, employee_id])
+  @@index([tenant_id])
+  @@index([employee_id])
+  @@map("work_area_assignments")
 }

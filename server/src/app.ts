@@ -18,6 +18,7 @@ import { shiftAssignmentRoutes } from './modules/shift-assignment/shift-assignme
 import { attendanceRoutes }   from './modules/attendance/attendance.route'
 import { leaveRoutes }        from './modules/leave/leave.route'
 import { otRoutes }           from './modules/ot/ot.route'
+import { workAreaRoutes }     from './modules/work-area/work-area.route'
 import { lineRoutes }         from './modules/line/line.route'
 import { announcementRoutes } from './modules/announcement/announcement.route'
 import { weeklyOffRoutes }    from './modules/weekly-off/weekly-off.route'
@@ -149,6 +150,7 @@ app.register(employeeAuthRoutes,  { prefix: '/api/v1' })              // LIFF au
 app.register(employeeMeRoutes,   { prefix: '/api/v1' })              // LIFF: employee profile + shifts
 app.register(attendanceRoutes,   { prefix: '/api/v1' })              // MANAGER read + EMPLOYEE write (LIFF)
 app.register(leaveRoutes,        { prefix: '/api/v1' })              // MANAGER approve + EMPLOYEE request (LIFF)
+app.register(workAreaRoutes,    { prefix: '/api/v1' })              // พื้นที่รับผิดชอบ (ล็อกในคลัง) + ผู้ดูแล
 app.register(otRoutes,           { prefix: '/api/v1' })              // MANAGER approve + EMPLOYEE request (LIFF)
 app.register(announcementRoutes, { prefix: '/api/v1/admin' })        // ADMIN broadcast
 app.register(weeklyOffRoutes,   { prefix: '/api/v1' })               // ADMIN manage + EMPLOYEE request

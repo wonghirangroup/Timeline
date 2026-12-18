@@ -17,6 +17,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/shift':        'กะ & เวลา',
   '/leave':        'วันลา & ปฏิทิน',
   '/ot':           'จัดการ OT',
+  '/work-areas':   'พื้นที่รับผิดชอบ',
   '/offsite':      'เช็คอินนอกสถานที่',
   '/report':       'สรุปผลรายงาน',
   '/announcement': 'ประกาศ & ข้อความ',
