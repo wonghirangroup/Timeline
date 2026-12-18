@@ -266,6 +266,7 @@ export default function WorkAreaPage() {
 
       {editing && (
         <Modal onClose={() => setEditing(null)} width={420}>
+          <div style={{ padding: 24 }}>
           <p style={{ fontWeight: 700, fontSize: '15px', margin: '0 0 14px' }}>{editing.id ? 'แก้ไขพื้นที่' : 'เพิ่มพื้นที่'}</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div><label style={lbl}>รหัสพื้นที่ * (เช่น A06, A10-1)</label><input style={inp} value={editing.code} onChange={e => setEditing(v => v && ({ ...v, code: e.target.value }))} autoFocus /></div>
@@ -276,11 +277,13 @@ export default function WorkAreaPage() {
               <Button variant="primary" loading={saveArea.isPending} disabled={!editing.code.trim() || !editing.name.trim()} onClick={() => saveArea.mutate()}>บันทึก</Button>
             </div>
           </div>
+          </div>
         </Modal>
       )}
 
       {assignFor && (
         <Modal onClose={() => setAssignFor(null)} width={460}>
+          <div style={{ padding: 24 }}>
           <p style={{ fontWeight: 700, fontSize: '15px', margin: '0 0 4px' }}>ผู้ดูแล {assignFor.code}</p>
           <p style={{ fontSize: '12.5px', color: '#64748b', margin: '0 0 12px' }}>{assignFor.name} · กดดาวเพื่อตั้งเป็นผู้ดูแลหลัก</p>
           <label style={lbl}>เพิ่มผู้ดูแล</label>
@@ -303,6 +306,7 @@ export default function WorkAreaPage() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setAssignFor(null)}>ยกเลิก</Button>
             <Button variant="primary" loading={saveAssign.isPending} onClick={() => saveAssign.mutate()}>บันทึก</Button>
+          </div>
           </div>
         </Modal>
       )}
