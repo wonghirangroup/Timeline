@@ -359,3 +359,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   font-weight: 700;
   color: rgba(255,255,255,0.9);
 }
+
+/* dock เมนูล่างที่สไลด์ได้ — ซ่อน scrollbar */
+.dock-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.dock-scroll::-webkit-scrollbar { display: none; }

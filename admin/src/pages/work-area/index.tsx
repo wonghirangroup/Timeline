@@ -183,6 +183,11 @@ export default function WorkAreaPage() {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: '#fde68a', border: '1px solid #f59e0b', display: 'inline-block' }} /> ยังไม่มีผู้ดูแล</span>
             <span>{layoutEdit ? 'ลากกล่องเพื่อย้าย · ลากมุมขวาล่างเพื่อปรับขนาด · บันทึกอัตโนมัติ' : 'กดที่กล่องเพื่อกำหนด/ดูผู้ดูแล'}</span>
           </div>
+          {placedCount === 0 && (
+            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '10px 14px', marginBottom: 10, fontSize: '13px', color: '#92400e' }}>
+              ยังไม่มีพื้นที่ไหนถูกวางตำแหน่งในผัง (ตอนนี้ผังจึงว่าง) — {readOnly ? 'ให้แอดมินวางตำแหน่งก่อน หรือดูในมุมมอง "รายการ"' : 'กด "แก้ไขผัง" แล้วกดเลือกพื้นที่จากรายการ "ยังไม่ได้วางในผัง" เพื่อวาง'}
+            </div>
+          )}
           <div style={{ overflowX: 'auto' }}>
             <div ref={canvasRef} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
               style={{ position: 'relative', width: '100%', minWidth: 640, maxWidth: 980, margin: '0 auto', aspectRatio: `${COLS} / ${ROWS}`, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, touchAction: layoutEdit ? 'none' : undefined }}>
