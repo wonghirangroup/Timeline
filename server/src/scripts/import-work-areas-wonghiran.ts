@@ -40,6 +40,18 @@ export const LAYOUT: Record<string, [number, number, number, number]> = {
   'A01-1': [99, 25, 11, 29], 'A23-1': [99, 55, 10, 26], 'A23-2': [102, 81, 7, 5], 'A23-3': [93, 83, 6, 8], 'A23-4': [105, 87, 10, 50],
 }
 
+// สีกล่องตามผังที่ user วาด: เทา = แถวบน A01–A10(-1) · น้ำตาลอ่อน = A10-2, A24-x, A23-2 · เหลือง = A11–A22-2, A01-1, A23-4 · ฟ้า = A23-1, A23-3, โต๊ะกินข้าว · เขียว = ลานกิจกรรม · ส้ม = แคชเชียร์
+export function colorOf(code: string): string {
+  if (code === 'DINING' || code === 'A23-1' || code === 'A23-3') return 'blue'
+  if (code === 'TIKTOK' || code === 'A10-2' || code === 'A23-2' || /^A24-/.test(code)) return 'tan'
+  if (code === 'EVENT') return 'green'
+  if (/^CASHIER/.test(code)) return 'orange'
+  if (code === 'A01-1' || code === 'A23-4') return 'yellow'
+  const m = /^A(\d+)/.exec(code)
+  if (m) { const n = Number(m[1]); if (n >= 1 && n <= 10) return 'gray'; if (n >= 11 && n <= 22) return 'yellow' }
+  return 'tan'
+}
+
 async function main() {
   const apply = process.argv.includes('--apply')
   const branches = await prisma.branch.findMany({
@@ -69,6 +81,13 @@ async function main() {
   })
   const toPlace = unplaced.filter(a => LAYOUT[a.code])
   console.log(`วางตำแหน่งบนผัง: จะเติม ${toPlace.length} พื้นที่${apply ? '' : '  (dry-run)'}`)
+  const uncolored = await prisma.workArea.findMany({
+    where: { tenant_id: TENANT_ID, branch_id: branch.id, deleted_at: null, layout_color: null }, select: { id: true, code: true },
+  })
+  console.log(`ตั้งสีกล่อง: จะเติม ${uncolored.length} พื้นที่${apply ? '' : '  (dry-run)'}`)
+  if (apply) {
+    for (const a of uncolored) await prisma.workArea.update({ where: { id: a.id }, data: { layout_color: colorOf(a.code) } })
+  }
   if (apply) {
     for (const a of toPlace) {
       const [x, y, w, h] = LAYOUT[a.code]

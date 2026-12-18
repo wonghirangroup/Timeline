@@ -46,7 +46,7 @@ export async function createWorkArea(tenantId: string, data: { branch_id: string
   })
 }
 
-export interface AreaLayout { layout_x?: number | null; layout_y?: number | null; layout_w?: number | null; layout_h?: number | null }
+export interface AreaLayout { layout_x?: number | null; layout_y?: number | null; layout_w?: number | null; layout_h?: number | null; layout_color?: string | null }
 
 export async function updateWorkArea(tenantId: string, id: string, data: { code?: string; name?: string; zone_name?: string | null; sort_order?: number; is_active?: boolean } & AreaLayout) {
   const cur = await prisma.workArea.findFirst({ where: { id, tenant_id: tenantId, deleted_at: null } })
@@ -62,7 +62,7 @@ export async function updateWorkArea(tenantId: string, id: string, data: { code?
   if (data.zone_name !== undefined) patch.zone_name = data.zone_name?.trim() || null
   if (data.sort_order !== undefined) patch.sort_order = data.sort_order
   if (data.is_active !== undefined) patch.is_active = data.is_active
-  for (const k of ['layout_x', 'layout_y', 'layout_w', 'layout_h'] as const) if (data[k] !== undefined) patch[k] = data[k]
+  for (const k of ['layout_x', 'layout_y', 'layout_w', 'layout_h', 'layout_color'] as const) if (data[k] !== undefined) patch[k] = data[k]
   return prisma.workArea.update({ where: { id }, data: patch, include: AREA_INCLUDE })
 }
 

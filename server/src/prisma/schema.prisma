@@ -1765,6 +1765,7 @@ model WorkArea {
   layout_y   Int?
   layout_w   Int?
   layout_h   Int?
+  layout_color String? // สีกล่องในผัง: gray | tan | yellow | blue | green | orange (null = สีกลาง)
   is_active  Boolean   @default(true)
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
