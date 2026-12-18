@@ -1,7 +1,7 @@
 // พื้นที่รับผิดชอบ — ผังล็อก/โซนของโกดัง + กำหนดว่าพนักงานคนไหนดูแลพื้นที่ไหน
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { MapPinned, Plus, Pencil, Trash2, UserPlus, Star, X, Search, AlertTriangle } from 'lucide-react'
+import { MapPinned, Plus, Pencil, Trash2, UserPlus, Star, X, Search, AlertTriangle, LayoutGrid, List, Move } from 'lucide-react'
 import { api } from '../../lib/axios'
 import { useToast } from '../../components/ui/Toast'
 import { useIsReadOnly } from '../../stores/authStore'
@@ -14,6 +14,7 @@ import SearchSelect from '../../components/shared/SearchSelect'
 interface Emp { id: string; first_name: string; last_name: string; nickname?: string | null; employee_code: string; status?: string }
 interface Area {
   id: string; branch_id: string; zone_name: string | null; code: string; name: string; sort_order: number; is_active: boolean
+  layout_x: number | null; layout_y: number | null; layout_w: number | null; layout_h: number | null
   assignments: { id: string; is_primary: boolean; employee: Emp }[]
 }
 interface Branch { id: string; name: string }
@@ -21,6 +22,10 @@ interface Branch { id: string; name: string }
 const empName = (e: Emp) => e.nickname ? `${e.nickname} (${e.first_name})` : `${e.first_name} ${e.last_name}`
 const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: 5 }
 const inp: React.CSSProperties = { width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }
+// ผังภาพ: ผังกว้าง 120 × สูง 160 เซลล์ (สัดส่วน 3:4) — ตำแหน่งเก็บเป็นเซลล์ ผังย่อ/ขยายตามความกว้างหน้าจอ
+const COLS = 120, ROWS = 160
+type Rect = { x: number; y: number; w: number; h: number }
+const rectOf = (a: Area): Rect | null => a.layout_x == null || a.layout_y == null || a.layout_w == null || a.layout_h == null ? null : { x: a.layout_x, y: a.layout_y, w: a.layout_w, h: a.layout_h }
 const NATURAL = new Intl.Collator('th', { numeric: true })
 
 export default function WorkAreaPage() {
@@ -60,6 +65,40 @@ export default function WorkAreaPage() {
   }, [filtered])
 
   const unassigned = areas.filter(a => a.assignments.length === 0).length
+
+  // ── ผังภาพ ──
+  const placedCount = areas.filter(a => rectOf(a)).length
+  const [viewPref, setViewPref] = useState<'map' | 'list' | null>(null)
+  const view = viewPref ?? (placedCount > 0 ? 'map' : 'list')
+  const [layoutEdit, setLayoutEdit] = useState(false)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const [override, setOverride] = useState<Record<string, Rect>>({})
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'resize'; sx: number; sy: number; start: Rect } | null>(null)
+  const saveLayout = useMutation({
+    mutationFn: ({ id, r }: { id: string; r: Rect | null }) => api.patch(`/api/v1/admin/work-areas/${id}`, r
+      ? { layout_x: r.x, layout_y: r.y, layout_w: r.w, layout_h: r.h } : { layout_x: null, layout_y: null, layout_w: null, layout_h: null }),
+    onSuccess: () => { invalidate(); setOverride({}) },
+    onError: () => { setOverride({}); showToast('error', 'บันทึกตำแหน่งไม่สำเร็จ') },
+  })
+  const clamp = (r: Rect): Rect => {
+    const w = Math.max(2, Math.min(COLS, r.w)), h = Math.max(2, Math.min(ROWS, r.h))
+    return { x: Math.max(0, Math.min(COLS - w, r.x)), y: Math.max(0, Math.min(ROWS - h, r.y)), w, h }
+  }
+  function onDragMove(e: React.PointerEvent) {
+    if (!drag || !canvasRef.current) return
+    const cell = canvasRef.current.getBoundingClientRect().width / COLS
+    const dx = Math.round((e.clientX - drag.sx) / cell), dy = Math.round((e.clientY - drag.sy) / cell)
+    const b = drag.start
+    setOverride(o => ({ ...o, [drag.id]: clamp(drag.mode === 'move' ? { ...b, x: b.x + dx, y: b.y + dy } : { ...b, w: b.w + dx, h: b.h + dy }) }))
+  }
+  function onDragEnd() {
+    if (!drag) return
+    const r = override[drag.id]
+    setDrag(null)
+    if (r && (r.x !== drag.start.x || r.y !== drag.start.y || r.w !== drag.start.w || r.h !== drag.start.h)) saveLayout.mutate({ id: drag.id, r })
+    else setOverride(o => { const n = { ...o }; delete n[drag.id]; return n })
+  }
+  const unplaced = areas.filter(a => !rectOf(a))
 
   // ── เพิ่ม/แก้ไขพื้นที่ ──
   const [editing, setEditing] = useState<{ id?: string; code: string; name: string; zone_name: string } | null>(null)
@@ -103,6 +142,12 @@ export default function WorkAreaPage() {
         <MapPinned size={22} />
         <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0 }}>พื้นที่รับผิดชอบ</h1>
         <div style={{ flex: 1 }} />
+        <div style={{ display: 'inline-flex', border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
+          {([['map', 'ผัง', <LayoutGrid size={14} key="m" />], ['list', 'รายการ', <List size={14} key="l" />]] as const).map(([k, t, ic]) => (
+            <button key={k} onClick={() => { setViewPref(k); if (k === 'list') setLayoutEdit(false) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', fontSize: '13px', fontWeight: 700, border: 'none', cursor: 'pointer', background: view === k ? '#244B83' : '#fff', color: view === k ? '#fff' : '#64748b' }}>{ic}{t}</button>
+          ))}
+        </div>
+        {!readOnly && view === 'map' && <Button variant={layoutEdit ? 'success' : 'secondary'} icon={<Move size={15} />} onClick={() => setLayoutEdit(v => !v)}>{layoutEdit ? 'เสร็จสิ้นการแก้ผัง' : 'แก้ไขผัง'}</Button>}
         {!readOnly && <Button variant="primary" icon={<Plus size={15} />} disabled={!activeBranchId} onClick={() => setEditing({ code: '', name: '', zone_name: zones[0]?.[0] && zones[0][0] !== 'ไม่ระบุกลุ่ม' ? zones[0][0] : '' })}>เพิ่มพื้นที่</Button>}
       </div>
 
@@ -131,7 +176,54 @@ export default function WorkAreaPage() {
         </button>
       </div>
 
-      {isLoading ? <div style={{ color: '#64748b' }}>กำลังโหลด…</div>
+      {view === 'map' && !isLoading && areas.length > 0 && (
+        <div className="premium-card" style={{ padding: 14 }}>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '12px', color: '#64748b', marginBottom: 10, alignItems: 'center' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: '#bbf7d0', border: '1px solid #4ade80', display: 'inline-block' }} /> มีผู้ดูแล</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: '#fde68a', border: '1px solid #f59e0b', display: 'inline-block' }} /> ยังไม่มีผู้ดูแล</span>
+            <span>{layoutEdit ? 'ลากกล่องเพื่อย้าย · ลากมุมขวาล่างเพื่อปรับขนาด · บันทึกอัตโนมัติ' : 'กดที่กล่องเพื่อกำหนด/ดูผู้ดูแล'}</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <div ref={canvasRef} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
+              style={{ position: 'relative', width: '100%', minWidth: 640, maxWidth: 980, margin: '0 auto', aspectRatio: `${COLS} / ${ROWS}`, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, touchAction: layoutEdit ? 'none' : undefined }}>
+              {areas.map(a => {
+                const r = override[a.id] ?? rectOf(a)
+                if (!r) return null
+                const has = a.assignments.length > 0
+                const vertical = r.h > r.w * 1.8
+                const names = a.assignments.map(x => x.employee.nickname || x.employee.first_name).join(', ')
+                const dim = !!empFilter && !a.assignments.some(x => x.employee.id === empFilter)
+                return (
+                  <div key={a.id} title={`${a.code} · ${a.name}\n${has ? 'ผู้ดูแล: ' + a.assignments.map(x => empName(x.employee)).join(', ') : 'ยังไม่มีผู้ดูแล'}`}
+                    onClick={() => { if (!layoutEdit && !readOnly) openAssign(a) }}
+                    onPointerDown={e => { if (!layoutEdit) return; e.preventDefault(); canvasRef.current?.setPointerCapture?.(e.pointerId); setDrag({ id: a.id, mode: 'move', sx: e.clientX, sy: e.clientY, start: r }) }}
+                    style={{ position: 'absolute', left: `${r.x / COLS * 100}%`, top: `${r.y / ROWS * 100}%`, width: `${r.w / COLS * 100}%`, height: `${r.h / ROWS * 100}%`, boxSizing: 'border-box', overflow: 'hidden',
+                      background: has ? '#bbf7d0' : '#fde68a', border: `1px solid ${has ? '#4ade80' : '#f59e0b'}`, borderRadius: 4, opacity: dim ? 0.3 : 1,
+                      cursor: layoutEdit ? 'move' : readOnly ? 'default' : 'pointer', display: 'flex', flexDirection: vertical ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 3, padding: 2, fontSize: '10px', lineHeight: 1.15, color: '#111827', userSelect: 'none' }}>
+                    <b style={{ fontFamily: 'monospace', fontSize: '10.5px', whiteSpace: 'nowrap' }}>{a.code}</b>
+                    <span style={{ ...(vertical ? { writingMode: 'vertical-rl' as const } : { whiteSpace: 'nowrap' as const }), overflow: 'hidden', textOverflow: 'ellipsis', maxHeight: '100%', maxWidth: '100%', color: '#374151' }}>{a.name}{names ? ` › ${names}` : ''}</span>
+                    {layoutEdit && (
+                      <span onPointerDown={e => { e.stopPropagation(); e.preventDefault(); canvasRef.current?.setPointerCapture?.(e.pointerId); setDrag({ id: a.id, mode: 'resize', sx: e.clientX, sy: e.clientY, start: r }) }}
+                        style={{ position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, background: '#244B83', cursor: 'nwse-resize', borderTopLeftRadius: 4 }} />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          {layoutEdit && unplaced.length > 0 && (
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #e5e7eb' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: 6 }}>ยังไม่ได้วางในผัง ({unplaced.length}) — กดเพื่อวางที่มุมซ้ายบน แล้วลากไปที่ตำแหน่งที่ต้องการ</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {unplaced.map(a => <button key={a.id} onClick={() => saveLayout.mutate({ id: a.id, r: { x: 2, y: 2, w: 10, h: 8 } })} style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: 99, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}>{a.code} · {a.name}</button>)}
+              </div>
+            </div>
+          )}
+          {!layoutEdit && unplaced.length > 0 && <div style={{ marginTop: 10, fontSize: '12px', color: '#b45309' }}>มี {unplaced.length} พื้นที่ที่ยังไม่ได้วางในผัง — กด "แก้ไขผัง" เพื่อวาง หรือดูในมุมมอง "รายการ"</div>}
+        </div>
+      )}
+
+      {view === 'list' && (isLoading ? <div style={{ color: '#64748b' }}>กำลังโหลด…</div>
         : areas.length === 0 ? <EmptyState icon={<MapPinned size={28} />} title="ยังไม่มีพื้นที่ในสาขานี้" hint={readOnly ? undefined : 'กด "เพิ่มพื้นที่" เพื่อเริ่มสร้างผังล็อก'} />
         : zones.length === 0 ? <div style={{ color: '#64748b', padding: 20 }}>ไม่พบพื้นที่ที่ตรงกับตัวกรอง</div>
         : zones.map(([zone, list]) => (
@@ -168,7 +260,9 @@ export default function WorkAreaPage() {
               </table>
             </div>
           </div>
-        ))}
+        )))}
+
+      {view === 'map' && !isLoading && areas.length === 0 && <EmptyState icon={<MapPinned size={28} />} title="ยังไม่มีพื้นที่ในสาขานี้" hint={readOnly ? undefined : 'กด "เพิ่มพื้นที่" เพื่อเริ่มสร้างผังล็อก'} />}
 
       {editing && (
         <Modal onClose={() => setEditing(null)} width={420}>

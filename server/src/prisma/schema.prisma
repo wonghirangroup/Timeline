@@ -1760,6 +1760,11 @@ model WorkArea {
   code       String // รหัสล็อก เช่น A06, A10-1 — ซ้ำกันไม่ได้ในสาขาเดียวกัน
   name       String // ชื่อ/ประเภทสินค้า เช่น "ปลั๊กไฟ"
   sort_order Int       @default(0)
+  // ตำแหน่งบนผังภาพ (หน่วยเซลล์ ผังกว้าง 120 สูง 160) — null = ยังไม่ได้วางในผัง
+  layout_x   Int?
+  layout_y   Int?
+  layout_w   Int?
+  layout_h   Int?
   is_active  Boolean   @default(true)
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt

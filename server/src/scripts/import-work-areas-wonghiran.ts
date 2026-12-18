@@ -28,6 +28,18 @@ const AREAS: [string, string][] = [
   ['DINING', 'โต๊ะกินข้าว'], ['TIKTOK', 'TikTok'], ['CASHIER-1', 'แคชเชียร์ 1'], ['CASHIER-2', 'แคชเชียร์ 2'], ['EVENT', 'ลานกิจกรรม'],
 ]
 
+// ตำแหน่งบนผังภาพ [x, y, กว้าง, สูง] หน่วยเซลล์ (ผังกว้าง 120 × สูง 160) — ประมาณจากรูปผังที่ user ส่งมา แก้ได้ในหน้า "พื้นที่รับผิดชอบ" (โหมดแก้ไขผัง)
+export const LAYOUT: Record<string, [number, number, number, number]> = {
+  DINING: [10, 9, 6, 9], TIKTOK: [16, 10, 28, 9], 'CASHIER-1': [49, 11, 5, 8], 'CASHIER-2': [67, 11, 5, 8], EVENT: [9, 21, 72, 4],
+  'A10-1': [8, 26, 8, 30], A10: [20, 26, 6, 28], A09: [26, 26, 5, 28], A08: [35, 26, 5, 28], A07: [40, 26, 5, 28], A06: [49, 26, 5, 28],
+  A05: [54, 26, 5, 28], A04: [63, 26, 5, 28], A03: [68, 26, 5, 28], A02: [77, 26, 4, 28], A01: [81, 26, 5, 28],
+  'A10-2': [6, 57, 7, 24], 'A24-1': [20, 57, 9, 24], 'A24-2': [34, 57, 10, 24], 'A24-3': [49, 57, 10, 24], 'A24-4': [63, 57, 10, 24], 'A24-5': [78, 57, 10, 24],
+  A11: [6, 84, 82, 3], A12: [6, 87, 82, 3], A13: [6, 92, 82, 3], A14: [6, 95, 82, 3], A15: [6, 99, 82, 3], A16: [6, 102, 82, 3],
+  A17: [6, 107, 82, 3], A18: [6, 110, 82, 3], A19: [6, 115, 82, 3], A20: [6, 118, 82, 3], A21: [6, 123, 82, 3], A22: [6, 126, 82, 3],
+  'A22-1': [6, 131, 80, 3], 'A22-2': [6, 136, 80, 3],
+  'A01-1': [99, 25, 11, 29], 'A23-1': [99, 55, 10, 26], 'A23-2': [102, 81, 7, 5], 'A23-3': [93, 83, 6, 8], 'A23-4': [105, 87, 10, 50],
+}
+
 async function main() {
   const apply = process.argv.includes('--apply')
   const branches = await prisma.branch.findMany({
@@ -50,6 +62,18 @@ async function main() {
       await prisma.workArea.create({ data: { tenant_id: TENANT_ID, branch_id: branch.id, zone_name: ZONE, code, name, sort_order: i + 1 } })
     }
     console.log(`เพิ่มแล้ว ${todo.length} พื้นที่`)
+  }
+  // วางตำแหน่งบนผัง — เติมเฉพาะพื้นที่ที่ยังไม่เคยวาง (layout_x เป็น null) ไม่ทับที่แอดมินจัดเองแล้ว
+  const unplaced = await prisma.workArea.findMany({
+    where: { tenant_id: TENANT_ID, branch_id: branch.id, deleted_at: null, layout_x: null }, select: { id: true, code: true },
+  })
+  const toPlace = unplaced.filter(a => LAYOUT[a.code])
+  console.log(`วางตำแหน่งบนผัง: จะเติม ${toPlace.length} พื้นที่${apply ? '' : '  (dry-run)'}`)
+  if (apply) {
+    for (const a of toPlace) {
+      const [x, y, w, h] = LAYOUT[a.code]
+      await prisma.workArea.update({ where: { id: a.id }, data: { layout_x: x, layout_y: y, layout_w: w, layout_h: h } })
+    }
   }
   await prisma.$disconnect()
 }

@@ -57,6 +57,8 @@ export async function workAreaRoutes(app: FastifyInstance) {
         properties: {
           code: { type: 'string', minLength: 1, maxLength: 30 }, name: { type: 'string', minLength: 1, maxLength: 120 },
           zone_name: { type: ['string', 'null'], maxLength: 60 }, sort_order: { type: 'integer' }, is_active: { type: 'boolean' },
+          layout_x: { type: ['integer', 'null'], minimum: 0, maximum: 120 }, layout_y: { type: ['integer', 'null'], minimum: 0, maximum: 160 },
+          layout_w: { type: ['integer', 'null'], minimum: 1, maximum: 120 }, layout_h: { type: ['integer', 'null'], minimum: 1, maximum: 160 },
         },
       },
     },
