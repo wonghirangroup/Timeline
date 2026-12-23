@@ -482,14 +482,14 @@ export default function LeaveBalancePage() {
   const filterSubtitle = () =>
     [quotaState && `สถานะโควต้า: ${({ over: 'เกินโควต้า', near: 'ใกล้เต็ม', ok: 'ปกติ' } as Record<string, string>)[quotaState] ?? quotaState}`, search && `ค้นหา: "${search}"`].filter(Boolean).join(' · ') || 'ทุกคน'
 
-  // พิมพ์ / PDF ยอดคงเหลือวันลาตามตัวกรอง (ทุกหน้า) — ลาป่วย/ลากิจ "ใช้ไป / โควต้า", พักร้อน "คงเหลือ" · A4 แนวตั้ง
+  // พิมพ์ / PDF ยอดคงเหลือวันลาตามตัวกรอง (ทุกหน้า) — ลาป่วย/ลากิจ/พักร้อน "ใช้ไป / โควต้า" + พักร้อน "คงเหลือ" · A4 แนวตั้ง
   function printList() {
     const ok = printTable({
       title: `ยอดวันลาคงเหลือ ปี ${year + 543}`,
       subtitle: `${filterSubtitle()} · พักร้อนคงเหลือ = โควต้า − ที่ใช้ไป`,
-      headers: ['รหัส', 'พนักงาน', 'สาขา', 'ลาป่วย (ใช้/โควต้า)', 'ลากิจ (ใช้/โควต้า)', 'พักร้อนคงเหลือ (วัน)'],
-      colWidths: ['11%', '27%', '17%', '15%', '15%', '15%'],
-      rightCols: [3, 4, 5],
+      headers: ['รหัส', 'พนักงาน', 'สาขา', 'ลาป่วย (ใช้/โควต้า)', 'ลากิจ (ใช้/โควต้า)', 'พักร้อน (ใช้/โควต้า)', 'พักร้อนคงเหลือ (วัน)'],
+      colWidths: ['10%', '24%', '14%', '13%', '13%', '13%', '13%'],
+      rightCols: [3, 4, 5, 6],
       orientation: 'portrait',
       negativeRed: true,
       rows: filtered.map(b => {
@@ -498,6 +498,7 @@ export default function LeaveBalancePage() {
           b.employee_code, b.nickname ? `${b.full_name} (${b.nickname})` : b.full_name, b.branch_name,
           `${usedOf(b, 'sick')} / ${quotaOf(b, 'sick')}`,
           `${usedOf(b, 'personal')} / ${quotaOf(b, 'personal')}`,
+          `${usedOf(b, 'vacation')} / ${quotaOf(b, 'vacation')}`,
           left === null ? '—' : String(left),
         ]
       }),
