@@ -2,11 +2,13 @@
 import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Pencil, Trash2, RefreshCw, Thermometer, ClipboardList, Sun, X, Users, AlertCircle, AlertTriangle, CheckCircle2, CalendarDays, Settings, Loader2, Search, AlertOctagon, Sparkles, ExternalLink, Table2, Printer } from 'lucide-react'
+import { Pencil, Trash2, RefreshCw, Thermometer, ClipboardList, Sun, X, Users, AlertCircle, AlertTriangle, CheckCircle2, CalendarDays, Settings, Loader2, Search, AlertOctagon, Sparkles, ExternalLink, Table2 } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import { api } from '../../lib/axios'
 import Pagination from '../../components/ui/Pagination'
 import { printTable } from '../../lib/printTable'
+import { downloadCsv } from '../../lib/exportCsv'
+import ReportExportBar from '../../components/shared/ReportExportBar'
 import InfoTooltip from '../../components/ui/InfoTooltip'
 import { OrgFilterBar, EMPTY_ORG_FILTER, buildEmployeeOrgMap, matchesOrgFilter } from '../../components/shared/OrgFilterBar'
 import type { OrgFilterValue } from '../../components/shared/OrgFilterBar'
@@ -472,19 +474,55 @@ export default function LeaveBalancePage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  // พิมพ์ / PDF ยอดคงเหลือวันลาตามตัวกรอง (ทุกหน้า) — ช่องละ "ใช้ไป / โควต้า"
+  // พักร้อนคงเหลือ = โควต้า − ที่ใช้ไป (ติดลบ = ใช้เกินโควต้า) · ยังไม่ตั้งโควต้า → null (แสดง "—")
+  function vacationLeft(b: LeaveBalance): number | null {
+    const q = quotaOf(b, 'vacation')
+    return q === 0 ? null : Number((q - usedOf(b, 'vacation')).toFixed(2))
+  }
+  const filterSubtitle = () =>
+    [quotaState && `สถานะโควต้า: ${({ over: 'เกินโควต้า', near: 'ใกล้เต็ม', ok: 'ปกติ' } as Record<string, string>)[quotaState] ?? quotaState}`, search && `ค้นหา: "${search}"`].filter(Boolean).join(' · ') || 'ทุกคน'
+
+  // พิมพ์ / PDF ยอดคงเหลือวันลาตามตัวกรอง (ทุกหน้า) — ลาป่วย/ลากิจ "ใช้ไป / โควต้า", พักร้อน "คงเหลือ" · A4 แนวตั้ง
   function printList() {
     const ok = printTable({
       title: `ยอดวันลาคงเหลือ ปี ${year + 543}`,
-      subtitle: [quotaState && `สถานะโควต้า: ${({ over: 'เกินโควต้า', near: 'ใกล้เต็ม', ok: 'ปกติ' } as Record<string, string>)[quotaState] ?? quotaState}`, search && `ค้นหา: "${search}"`].filter(Boolean).join(' · ') || 'ทุกคน',
-      headers: ['รหัส', 'พนักงาน', 'สาขา', ...LEAVE_TYPES.map(lt => `${lt.label} (ใช้/โควต้า)`)],
-      rightCols: LEAVE_TYPES.map((_, i) => i + 3),
-      rows: filtered.map(b => [
-        b.employee_code, b.nickname ? `${b.full_name} (${b.nickname})` : b.full_name, b.branch_name,
-        ...LEAVE_TYPES.map(lt => `${usedOf(b, lt.key)} / ${quotaOf(b, lt.key)}`),
-      ]),
+      subtitle: `${filterSubtitle()} · พักร้อนคงเหลือ = โควต้า − ที่ใช้ไป`,
+      headers: ['รหัส', 'พนักงาน', 'สาขา', 'ลาป่วย (ใช้/โควต้า)', 'ลากิจ (ใช้/โควต้า)', 'พักร้อนคงเหลือ (วัน)'],
+      colWidths: ['11%', '27%', '17%', '15%', '15%', '15%'],
+      rightCols: [3, 4, 5],
+      orientation: 'portrait',
+      negativeRed: true,
+      rows: filtered.map(b => {
+        const left = vacationLeft(b)
+        return [
+          b.employee_code, b.nickname ? `${b.full_name} (${b.nickname})` : b.full_name, b.branch_name,
+          `${usedOf(b, 'sick')} / ${quotaOf(b, 'sick')}`,
+          `${usedOf(b, 'personal')} / ${quotaOf(b, 'personal')}`,
+          left === null ? '—' : String(left),
+        ]
+      }),
     })
     if (!ok) window.alert('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป — อนุญาตป๊อปอัปแล้วลองใหม่')
+  }
+
+  // Export CSV ตามตัวกรอง (ทุกหน้า) — ตัวเลขแยกคอลัมน์ให้ Excel คำนวณต่อได้
+  function exportCsv() {
+    const rows: string[][] = [[
+      'รหัส', 'ชื่อ-สกุล', 'ชื่อเล่น', 'สาขา',
+      'ลาป่วยใช้ไป', 'ลาป่วยโควต้า', 'ลากิจใช้ไป', 'ลากิจโควต้า',
+      'พักร้อนใช้ไป', 'พักร้อนโควต้า', 'พักร้อนคงเหลือ',
+    ]]
+    for (const b of filtered) {
+      const left = vacationLeft(b)
+      rows.push([
+        b.employee_code, b.full_name, b.nickname, b.branch_name,
+        String(usedOf(b, 'sick')), String(quotaOf(b, 'sick')),
+        String(usedOf(b, 'personal')), String(quotaOf(b, 'personal')),
+        String(usedOf(b, 'vacation')), String(quotaOf(b, 'vacation')),
+        left === null ? '' : String(left),
+      ])
+    }
+    downloadCsv(rows, `leave-balance-${year}.csv`)
   }
   useEffect(() => { setPage(1) }, [search, orgFilter, year, quotaState])
   useEffect(() => { if (page > totalPages) setPage(totalPages) }, [totalPages]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -732,10 +770,8 @@ export default function LeaveBalancePage() {
 
         <div style={{ flex: 1 }} />
 
-        <button onClick={printList} disabled={filtered.length === 0} title="พิมพ์ / บันทึกเป็น PDF (ตามตัวกรองปัจจุบัน ทุกหน้า)"
-          style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#374151', fontSize: '0.82rem', fontWeight: 700, cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Printer size={14}/> พิมพ์ / PDF
-        </button>
+        {/* Export CSV + พิมพ์/PDF (ตามตัวกรองปัจจุบัน ทุกหน้า) */}
+        <ReportExportBar onExportCsv={exportCsv} onPrint={printList} disabled={filtered.length === 0} />
 
         <button onClick={openGrid}
           style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #c7d2fe', background: '#eef2ff', color: '#4f46e5', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -858,7 +894,7 @@ export default function LeaveBalancePage() {
           <div style={{ padding: '10px 12px', fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center' }}>สาขา</div>
           {LEAVE_TYPES.map(lt => (
             <div key={lt.key} style={{ padding: '10px 8px', fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span>{lt.icon}</span>{lt.short}
+              <span>{lt.icon}</span>{lt.key === 'vacation' ? 'พักร้อนคงเหลือ' : lt.short}
             </div>
           ))}
           <div />
