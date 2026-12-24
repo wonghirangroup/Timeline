@@ -203,6 +203,9 @@ export default function ReportPage() {
   const rangeDateKeys = useMemo(() => {
     if (viewMode !== 'range') return []
     const out: string[] = []
+    // วันที่ว่าง/ไม่ถูกต้อง (เช่นกดล้างช่องวันที่) → ไม่คำนวณ กัน RangeError: Invalid time value
+    const valid = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z').getTime())
+    if (!valid(rangeStart) || !valid(rangeEnd)) return out
     // เดินทีละวันแบบ UTC ล้วนๆ (สตริง YYYY-MM-DD ไม่มีเวลา/โซนมาเกี่ยว) — วันสุดท้ายที่เลือกต้องรวมด้วย
     for (let k = rangeStart; k <= rangeEnd && out.length < 800; k = addDaysYMD(k, 1)) out.push(k)
     return out
@@ -823,11 +826,15 @@ export default function ReportPage() {
           /* Custom date range */
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '6px 10px' }}>
-              <input type="date" value={rangeStart} onChange={e => setRangeStart(e.target.value)} max={rangeEnd}
+              <input type="date" value={rangeStart} onChange={e => e.target.value && setRangeStart(e.target.value)} max={rangeEnd}
                 style={{ border: 'none', fontSize: '0.8rem', fontFamily: 'inherit', color: '#374151', background: 'none' }} />
               <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>–</span>
-              <input type="date" value={rangeEnd} onChange={e => setRangeEnd(e.target.value)} min={rangeStart} max={todayStr}
+              <input type="date" value={rangeEnd} onChange={e => e.target.value && setRangeEnd(e.target.value)} min={rangeStart} max={todayStr}
                 style={{ border: 'none', fontSize: '0.8rem', fontFamily: 'inherit', color: '#374151', background: 'none' }} />
+              <button type="button" onClick={() => { setRangeStart(`${todayStr.slice(0, 4)}-01-01`); setRangeEnd(todayStr) }}
+                style={{ marginLeft: 4, padding: '3px 10px', borderRadius: 99, border: '1px solid #e5e7eb', background: '#f9fafb', color: '#244B83', fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                ปีนี้
+              </button>
             </div>
             <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', paddingLeft: 2 }}>
               {fmtThaiDate(rangeStart)} – {fmtThaiDate(rangeEnd)}
