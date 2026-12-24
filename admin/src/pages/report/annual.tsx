@@ -13,6 +13,7 @@ import ReportExportBar from '../../components/shared/ReportExportBar'
 import Pagination from '../../components/ui/Pagination'
 import MonthNav from '../../components/ui/MonthNav'
 import { downloadCsv } from '../../lib/exportCsv'
+import { printTable } from '../../lib/printTable'
 
 type LeaveKey = 'SICK' | 'PERSONAL' | 'VACATION' | 'MATERNITY' | 'COMPENSATE' | 'OTHER'
 interface AnnualRow {
@@ -64,6 +65,25 @@ export default function AnnualReportPage() {
     downloadCsv([header, ...body], `รายงานประจำปี_${year + 543}.csv`)
   }
 
+  // พิมพ์ / PDF ทุกคนตามตัวกรอง (ไม่ใช่แค่หน้าที่เห็น) — A4 แนวนอน ล็อกความกว้างคอลัมน์ให้พอดีกระดาษ
+  function printPdf() {
+    const ok = printTable({
+      title: 'รายงานประจำปี',
+      subtitle: `ปี ${year + 543}${search.trim() ? ` · ค้นหา: "${search.trim()}"` : ''}`,
+      headers: ['พนักงาน', 'สาขา', 'เช็คอิน (วัน)', 'สาย (ครั้ง)', 'สาย (นาที)', 'ขาด (วัน)', 'หยุดนักขัต (วัน)', 'หยุดประจำสัปดาห์', ...LEAVE_COLS.map(c => c.label), 'ลารวม', 'ค่าปรับ (฿)', 'OT (ชม.)'],
+      colWidths: ['16%', '9%', ...Array(15).fill('5%')],
+      rightCols: Array.from({ length: 15 }, (_, i) => i + 2),
+      orientation: 'landscape',
+      fontSize: 8.5,
+      rows: rows.map(r => [
+        `${r.first_name} ${r.last_name}${r.nickname ? ` (${r.nickname})` : ''} · ${r.employee_code}`, r.branch_name,
+        r.checkin_days, r.late_count, r.late_minutes, r.absent_count, r.holiday_days, r.weekly_off_days,
+        ...LEAVE_COLS.map(c => num(r.leave_by_type[c.key] ?? 0)), num(r.leave_total), r.fine_total.toLocaleString(), num(r.ot_hours),
+      ]),
+    })
+    if (!ok) window.alert('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป — อนุญาตป๊อปอัปแล้วลองใหม่')
+  }
+
   const th = { padding: '10px 10px', textAlign: 'right' as const, fontSize: '0.72rem', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap' as const }
   const td = (v: number, color: string) => ({ padding: '10px 10px', textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' as const, color: v > 0 ? color : '#94a3b8', fontWeight: v > 0 ? 600 : 400 })
 
@@ -80,7 +100,7 @@ export default function AnnualReportPage() {
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="ค้นหาชื่อ / รหัส"
             style={{ width: '100%', padding: '7px 12px 7px 30px', borderRadius: 10, border: '1px solid #e5e7eb', fontSize: '0.82rem', boxSizing: 'border-box', fontFamily: 'inherit' }} />
         </div>
-        <ReportExportBar onExportCsv={exportCsv} disabled={rows.length === 0} mobile={isMobile} />
+        <ReportExportBar onExportCsv={exportCsv} onPrint={printPdf} disabled={rows.length === 0} mobile={isMobile} />
         <InfoTooltip title="รายงานประจำปี" width={320} content={
           <ul style={{ margin: 0, paddingLeft: 16 }}>
             <li>สรุปทั้งปี 1 ม.ค. – 31 ธ.ค. ต่อพนักงาน ใช้เป็นข้อมูลประกอบการคิด KPI — ระบบไม่คำนวณคะแนนให้</li>
@@ -89,7 +109,7 @@ export default function AnnualReportPage() {
             <li><b>หยุดนักขัต</b> นับวันหยุดบริษัทที่ใช้กับพนักงานคนนั้น นับถึงวันนี้ ไม่นับก่อนวันเริ่มงาน และไม่นับวันที่มาทำงานทั้งที่เป็นวันหยุด</li>
             <li><b>หยุดประจำสัปดาห์</b> รวมวันหยุดที่จองในระบบ (อนุมัติแล้ว) และรายการ "หยุด" ที่นำเข้าจากระบบเก่า (ซึ่งเดิมถูกบันทึกเป็นลากิจ) — <b>ไม่นับรวมใน ลากิจ / ลารวม</b></li>
             <li>แสดงเฉพาะพนักงานที่ยังทำงานอยู่ ไม่รวมคนที่ลาออกหรือไม่ใช้งานแล้ว</li>
-            <li>กด Export CSV เพื่อเปิดต่อใน Excel</li>
+            <li>กด Export CSV เพื่อเปิดต่อใน Excel · กด พิมพ์ / PDF เพื่อพิมพ์หรือบันทึกเป็น PDF (A4 แนวนอน ทุกคนตามที่ค้นหา)</li>
           </ul>
         } />
       </div>

@@ -19,6 +19,8 @@ export interface PrintTableOptions {
   negativeRed?: boolean
   /** บังคับแนวกระดาษ (ค่าเริ่มต้น: คอลัมน์ > 8 = แนวนอน) */
   orientation?: 'portrait' | 'landscape'
+  /** ขนาดตัวอักษรตาราง (px, ค่าเริ่มต้น 11) — ตารางกว้างมากลดลงได้ให้พอดี A4 */
+  fontSize?: number
 }
 
 /** @returns false ถ้าเบราว์เซอร์บล็อกหน้าต่างป๊อปอัป */
@@ -28,6 +30,8 @@ export function printTable(opt: PrintTableOptions): boolean {
   const right = new Set(opt.rightCols ?? [])
   const wide = (opt.orientation ?? (opt.headers.length > 8 ? 'landscape' : 'portrait')) === 'landscape'
   const printed = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
+  const fs = opt.fontSize ?? 11
+  const pad = fs < 10 ? '3px 3px' : '4px 6px'
   const fixed = !!opt.colWidths && opt.colWidths.length === opt.headers.length
   const cols = fixed ? `<colgroup>${opt.colWidths!.map(w => `<col style="width:${esc(w)}">`).join('')}</colgroup>` : ''
   const cellClass = (i: number, c: unknown) =>
@@ -39,11 +43,11 @@ export function printTable(opt: PrintTableOptions): boolean {
   @page { size: A4 ${wide ? 'landscape' : 'portrait'}; margin: 12mm; }
   * { box-sizing: border-box; }
   html, body { width: 100%; }
-  body { font-family: 'Leelawadee UI', 'Tahoma', 'Noto Sans Thai', sans-serif; color: #111827; font-size: 11px; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Leelawadee UI', 'Tahoma', 'Noto Sans Thai', sans-serif; color: #111827; font-size: ${fs}px; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h1 { font-size: 16px; margin: 0 0 2px; }
   .sub { color: #4b5563; margin: 0 0 10px; font-size: 11px; }
   table { width: 100%; border-collapse: collapse; ${fixed ? 'table-layout: fixed;' : ''} }
-  th, td { border: 1px solid #d1d5db; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th, td { border: 1px solid #d1d5db; padding: ${pad}; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
   th { background: #f3f4f6; font-weight: 700; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
