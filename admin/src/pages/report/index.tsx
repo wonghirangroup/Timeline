@@ -121,6 +121,23 @@ function MissingDateChips({ dates, onOpen }: { dates: string[]; onOpen: (dateKey
   )
 }
 
+// ตัวกรองสถานะรายวัน — มา=มาปกติ · สาย=มาสาย (ระดับ 1/2) · ขาด=ขาด (ไม่รวม "ไม่มีข้อมูล" ซึ่งมีปุ่มกรองแยก) · ลา=ใบลาที่อนุมัติ (ไม่รวมวันหยุดประจำ/นักขัตฤกษ์)
+type StatusKey = 'ok' | 'late' | 'absent' | 'leave'
+const STATUS_FILTERS: { key: StatusKey; label: string; bg: string; fg: string }[] = [
+  { key: 'ok',     label: 'มา',   bg: '#dcfce7', fg: '#15803d' },
+  { key: 'late',   label: 'สาย',  bg: '#fef3c7', fg: '#92400e' },
+  { key: 'absent', label: 'ขาด',  bg: '#fee2e2', fg: '#dc2626' },
+  { key: 'leave',  label: 'ลา',   bg: '#ede9fe', fg: '#6d28d9' },
+]
+function statusKeyOf(ci: { status: string; tip: string | ReactNode }): StatusKey | null {
+  const tip = String(ci.tip ?? '')
+  if (ci.status === 'ok') return 'ok'
+  if (ci.status === 'late' || ci.status === 'late2') return 'late'
+  if (ci.status === 'absent') return tip.startsWith('ไม่มีข้อมูล') ? null : 'absent'
+  if (ci.status === 'leave' || ci.status === 'sick' || ci.status === 'vacation' || ci.status === 'personal') return tip.includes('หยุด') ? null : 'leave'
+  return null
+}
+
 function initials(first: string, last: string) {
   return (first.charAt(0) + last.charAt(0)).toUpperCase()
 }
@@ -390,7 +407,38 @@ export default function ReportPage() {
     return m
   }, [employees, activeDateKeys, leaveMap, dayoffMap, holidaysByDate, empById, leftOnById])
 
-  const filteredEmployees = onlyNoData ? employees.filter(e => noDataByEmp.has(e.info.id)) : employees
+  const baseEmployees = onlyNoData ? employees.filter(e => noDataByEmp.has(e.info.id)) : employees
+
+  // ── ตัวกรองสถานะรายวัน: มา / สาย / ขาด / ลา — กรองทั้งรายชื่อ (เฉพาะคนที่มีวันนั้นในช่วงที่ดู)
+  // และรายวันในรายละเอียดที่กางออก / ช่องในตาราง (ช่องที่ไม่ตรงจางลง)
+  const [statusFilter, setStatusFilter] = useState<StatusKey | ''>('')
+  // วันของแต่ละคนที่ตรงแต่ละสถานะ (นับถึงวันนี้ ไม่นับก่อนเริ่มใช้งาน / เสาร์-อาทิตย์คั่นกลางใบลา)
+  const statusDaysByEmp = useMemo(() => {
+    const m = new Map<string, Record<StatusKey, number>>()
+    for (const { info, byDate } of baseEmployees) {
+      const t: Record<StatusKey, number> = { ok: 0, late: 0, absent: 0, leave: 0 }
+      for (const dateKey of activeDateKeys) {
+        if (dateKey > todayStr) continue
+        const recs = byDate.get(dateKey)
+        if (leaveMap.get(info.id)?.get(dateKey)?.fill && !recs?.some(r => r.check_in_at)) continue
+        const k = statusKeyOf(cellInfo(recs, info.employee_code, info.id, dateKey, startBoundOf(info)))
+        if (k) t[k]++
+      }
+      m.set(info.id, t)
+    }
+    return m
+  }, [baseEmployees, activeDateKeys, todayStr, leaveMap, dayoffMap, offsiteMap, firstCheckinMap, holidaysByDate, empById, leftOnById]) // eslint-disable-line react-hooks/exhaustive-deps
+  const statusTotals = useMemo(() => {
+    const t: Record<StatusKey, number> = { ok: 0, late: 0, absent: 0, leave: 0 }
+    for (const v of statusDaysByEmp.values()) { t.ok += v.ok; t.late += v.late; t.absent += v.absent; t.leave += v.leave }
+    return t
+  }, [statusDaysByEmp])
+  const filteredEmployees = statusFilter ? baseEmployees.filter(e => (statusDaysByEmp.get(e.info.id)?.[statusFilter] ?? 0) > 0) : baseEmployees
+  // วันที่จะแสดงในรายละเอียดรายวัน (กรองตามสถานะที่เลือก)
+  function visibleKeysOf(info: Employee, byDate: Map<string, AttendanceRecord[]>, keys: string[]): string[] {
+    if (!statusFilter) return keys
+    return keys.filter(dk => statusKeyOf(cellInfo(byDate.get(dk), info.employee_code, info.id, dk, startBoundOf(info))) === statusFilter)
+  }
 
   // ตรวจข้อมูลย้อนหลังทั้งหมด — สลับไปมุมมอง "ช่วงเวลา" แล้วดันจุดเริ่มไปวันเช็คอินแรกสุด
   // ของคนที่กำลังกรองอยู่ (ตัดข้อมูลแต่ละคนตาม startBoundOf ของตัวเองอยู่แล้วใน noDataByEmp)
@@ -802,6 +850,28 @@ export default function ReportPage() {
         </div>
       )}
 
+      {/* ตัวกรองสถานะรายวัน: มา / สาย / ขาด / ลา (ตัวเลข = จำนวนคน-วันในช่วงที่ดู) */}
+      {!isLoading && employees.length > 0 && (
+        <div className="no-print" style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: 2 }}>กรองสถานะ</span>
+          <button onClick={() => setStatusFilter('')} aria-pressed={!statusFilter}
+            style={{ padding: '5px 12px', borderRadius: 8, border: `1px solid ${!statusFilter ? '#244B83' : '#e5e7eb'}`, background: !statusFilter ? '#244B83' : '#fff', color: !statusFilter ? '#fff' : '#374151', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            ทั้งหมด
+          </button>
+          {STATUS_FILTERS.map(f => {
+            const on = statusFilter === f.key
+            return (
+              <button key={f.key} onClick={() => setStatusFilter(on ? '' : f.key)} aria-pressed={on}
+                title={f.key === 'absent' ? 'ขาด = ขาดงาน/สายเกินเกณฑ์ขาด (ไม่รวม "ไม่มีข้อมูล" ซึ่งมีปุ่มกรองแยก)' : f.key === 'leave' ? 'ลา = ใบลาที่อนุมัติ (ไม่รวมวันหยุดประจำ/นักขัตฤกษ์)' : undefined}
+                style={{ padding: '5px 12px', borderRadius: 8, border: `1px solid ${on ? f.fg : 'transparent'}`, background: f.bg, color: f.fg, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', outline: on ? `2px solid ${f.fg}` : 'none', outlineOffset: 1 }}>
+                {f.label} {statusTotals[f.key].toLocaleString()}{on ? ' ✕' : ''}
+              </button>
+            )
+          })}
+          {statusFilter && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>แสดงเฉพาะคนที่มีสถานะนี้ และเฉพาะวันที่ตรงสถานะ</span>}
+        </div>
+      )}
+
       {showPdf && (
         <PdfExportModal
           rows={pdfList.map(e => ({ info: e.info as any }))}
@@ -876,7 +946,7 @@ export default function ReportPage() {
                 {/* Expanded: day-by-day breakdown ในช่วงที่เลือก */}
                 {isExpanded && (
                   <div style={{ borderTop: '1px solid #f3f4f6' }}>
-                    {rangeDateKeys.map((dateKey, idx) => {
+                    {visibleKeysOf(info, byDate, rangeDateKeys).map((dateKey, idx, visKeys) => {
                       const d = new Date(dateKey + 'T00:00:00')
                       const dow = d.getDay()
                       const recs = byDate.get(dateKey)
@@ -885,7 +955,7 @@ export default function ReportPage() {
                       // ช่วงที่เลือกอาจคาบเกี่ยวหลายเดือน (เช่นปุ่ม "ตรวจตั้งแต่เริ่มใช้งาน")
                       // แต่ละแถวมีแค่วันที่+วัน ไม่มีเดือน ดูแล้วสับสนว่าเป็นเดือนไหน —
                       // เลยแทรกหัวข้อเดือนคั่นทุกครั้งที่เดือนเปลี่ยน
-                      const prevKey = idx > 0 ? rangeDateKeys[idx - 1] : null
+                      const prevKey = idx > 0 ? visKeys[idx - 1] : null
                       const showMonthDivider = !prevKey || new Date(prevKey + 'T00:00:00').getMonth() !== d.getMonth() || new Date(prevKey + 'T00:00:00').getFullYear() !== d.getFullYear()
                       return (
                         <div key={dateKey}>
@@ -1036,6 +1106,7 @@ export default function ReportPage() {
                       const recs = byDate.get(dateKey)
                       const { bg, label, color, tip, status, workedOff } = cellInfo(recs, info.employee_code, info.id, dateKey, startBoundOf(info))
                       if (status === 'weekend') return null
+                      if (statusFilter && statusKeyOf({ status, tip }) !== statusFilter) return null
                       const firstRec = recs?.[0]
                       return (
                         <div
@@ -1187,13 +1258,14 @@ export default function ReportPage() {
                       {days.map(d => {
                         const dateKey = toYMD(year, month, d)
                         const recs = byDate.get(dateKey)
-                        const { bg, label, color, tip, workedOff } = cellInfo(recs, info.employee_code, info.id, dateKey, startBoundOf(info))
+                        const { bg, label, color, tip, workedOff, status } = cellInfo(recs, info.employee_code, info.id, dateKey, startBoundOf(info))
+                        const dim = !!statusFilter && statusKeyOf({ status, tip }) !== statusFilter   // ช่องที่ไม่ตรงสถานะที่เลือก → จาง
                         return (
                           <td key={d} style={{ padding: 2, textAlign: 'center' }}>
                             <div
                               onClick={() => recs?.length && setDetail({ emp: `${info.first_name} ${info.last_name}`, date: dateKey, records: recs })}
                               title={tip}
-                              style={{ width: 26, height: 26, borderRadius: 5, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontWeight: 700, cursor: recs?.length ? 'pointer' : 'default', color, position: 'relative' }}
+                              style={{ width: 26, height: 26, borderRadius: 5, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontWeight: 700, cursor: recs?.length ? 'pointer' : 'default', color, position: 'relative', opacity: dim ? 0.15 : 1 }}
                             >{label}{workedOff && <span style={{ position: 'absolute', top: -3, right: -3, width: 9, height: 9, borderRadius: '50%', background: '#f97316', border: '1.5px solid #fff' }} />}</div>
                           </td>
                         )
