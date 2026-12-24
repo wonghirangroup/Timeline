@@ -15,6 +15,7 @@ import ReportExportBar from '../../components/shared/ReportExportBar'
 import PdfExportModal from './PdfExportModal'
 import PageLinks from '../../components/ui/PageLinks'
 import { downloadCsv } from '../../lib/exportCsv'
+import { printTable } from '../../lib/printTable'
 import MonthNav from '../../components/ui/MonthNav'
 
 interface AttendanceRecord {
@@ -23,6 +24,7 @@ interface AttendanceRecord {
   check_in_at:  string | null
   check_out_at: string | null
   is_late:      boolean
+  late_minutes?: number
   is_absent:    boolean
   fine:         string
   carried_fine: string
@@ -679,6 +681,62 @@ export default function ReportPage() {
     else downloadCsv(buildCsvRows([emp]), `รายงาน_${name}_${MONTHS_TH[month-1]}_${year+543}.csv`)
   }
 
+  // ── รายงานมาสาย (ใช้ตอนเลือกตัวกรอง "สาย"): สายวันไหน · เช็คอินเวลาอะไร · สายกี่นาที ──────────────
+  const bkkMins = (iso: string) => { const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000); return d.getUTCHours() * 60 + d.getUTCMinutes() }
+  const shiftStartMins = (s: string | undefined) => { const m = /^(\d{1,2}):(\d{2})/.exec(s ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null }
+  function buildLateRows(empList: typeof employees) {
+    const out: { info: Employee; dateKey: string; shift: string; shiftStart: string; checkIn: string; minutes: number; level: string; fine: number; note: string }[] = []
+    for (const { info, byDate } of empList) {
+      const startBound = startBoundOf(info)
+      for (const dateKey of activeDateKeys) {
+        if (dateKey > todayStr) continue
+        if (startBound && dateKey < startBound) continue
+        for (const r of byDate.get(dateKey) ?? []) {
+          const st = String(cellInfo([r], info.employee_code, info.id, dateKey).status)
+          if (st !== 'late' && st !== 'late2') continue
+          const ss = shiftStartMins(r.shift.start_time)
+          // นาทีสาย: ใช้ค่าที่ระบบบันทึกไว้ ถ้าเป็น 0 (เช่นแก้สถานะมือ) คำนวณจากเวลาเช็คอินเทียบเวลากะ
+          const minutes = (r.late_minutes ?? 0) > 0 ? r.late_minutes! : (r.check_in_at && ss !== null ? Math.max(0, bkkMins(r.check_in_at) - ss) : 0)
+          out.push({
+            info, dateKey, shift: r.shift.name, shiftStart: ss === null ? '' : `${String(Math.floor(ss / 60)).padStart(2, '0')}:${String(ss % 60).padStart(2, '0')}`,
+            checkIn: fmtTime(r.check_in_at), minutes, level: (r.note ?? '').includes('ระดับ 2') ? 'ระดับ 2' : 'ระดับ 1',
+            fine: Number(r.fine) + Number(r.carried_fine), note: r.note ?? '',
+          })
+        }
+      }
+    }
+    return out
+  }
+  const lateRangeLabel = () => viewMode === 'range' ? `${fmtThaiDate(rangeStart)} – ${fmtThaiDate(rangeEnd)}` : `${MONTHS_TH[month - 1]} ${year + 543}`
+  function exportLateCsv() {
+    const rows = buildLateRows(filteredEmployees)
+    const header = ['รหัสพนักงาน', 'ชื่อ', 'นามสกุล', 'ชื่อเล่น', 'สาขา', 'วันที่', 'วัน', 'กะ', 'เวลาเข้างานตามกะ', 'เวลาเช็คอินจริง', 'สาย (นาที)', 'ระดับ', 'ค่าปรับ (บาท)', 'หมายเหตุ']
+    const body = rows.map(r => [
+      r.info.employee_code, r.info.first_name, r.info.last_name, r.info.nickname ?? '', r.info.branch.name,
+      r.dateKey, DAYS_TH[new Date(r.dateKey + 'T00:00:00').getDay()], r.shift, r.shiftStart, r.checkIn, String(r.minutes), r.level, r.fine > 0 ? String(r.fine) : '', r.note,
+    ])
+    downloadCsv([header, ...body], viewMode === 'range' ? `รายงานมาสาย_${rangeStart}_ถึง_${rangeEnd}.csv` : `รายงานมาสาย_${MONTHS_TH[month - 1]}_${year + 543}.csv`)
+  }
+  function printLate() {
+    const rows = buildLateRows(filteredEmployees)
+    const totalMin = rows.reduce((s, r) => s + r.minutes, 0)
+    const people = new Set(rows.map(r => r.info.id)).size
+    const ok = printTable({
+      title: 'รายงานมาสาย',
+      subtitle: `${lateRangeLabel()} · สาย ${rows.length} ครั้ง ${people} คน · รวม ${totalMin} นาที`,
+      headers: ['รหัส', 'พนักงาน', 'สาขา', 'วันที่', 'กะ (เริ่ม)', 'เช็คอินจริง', 'สาย (นาที)', 'ระดับ', 'ค่าปรับ (฿)'],
+      colWidths: ['9%', '22%', '12%', '16%', '11%', '9%', '8%', '6%', '7%'],
+      rightCols: [5, 6, 8],
+      orientation: 'landscape',
+      rows: rows.map(r => [
+        r.info.employee_code, `${r.info.first_name} ${r.info.last_name}${r.info.nickname ? ` (${r.info.nickname})` : ''}`, r.info.branch.name,
+        `${DAYS_TH[new Date(r.dateKey + 'T00:00:00').getDay()]} ${fmtThaiDate(r.dateKey)}`, `${r.shift}${r.shiftStart ? ` (${r.shiftStart})` : ''}`,
+        r.checkIn, r.minutes, r.level, r.fine > 0 ? r.fine : '',
+      ]),
+    })
+    if (!ok) window.alert('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป — อนุญาตป๊อปอัปแล้วลองใหม่')
+  }
+
   const totalPresent = [...empMap.values()].reduce((s, e) => s + e.byDate.size, 0)
   const totalLate    = records.filter(r => r.is_late).length
   const totalAbsent  = records.filter(r => r.is_absent).length
@@ -846,7 +904,7 @@ export default function ReportPage() {
             </span>
           )}
           <span style={{ background: '#f3f4f6', borderRadius: 8, padding: '5px 12px', fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{filteredEmployees.length} คน</span>
-          <ReportExportBar onExportCsv={exportAll} onPrint={() => setShowPdf(true)} disabled={filteredEmployees.length === 0} mobile={isMobile} />
+          <ReportExportBar onExportCsv={statusFilter === 'late' ? exportLateCsv : exportAll} onPrint={statusFilter === 'late' ? printLate : () => setShowPdf(true)} disabled={filteredEmployees.length === 0} mobile={isMobile} />
         </div>
       )}
 
@@ -869,6 +927,7 @@ export default function ReportPage() {
             )
           })}
           {statusFilter && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>แสดงเฉพาะคนที่มีสถานะนี้ และเฉพาะวันที่ตรงสถานะ</span>}
+          {statusFilter === 'late' && <span style={{ fontSize: '0.72rem', color: '#92400e', fontWeight: 600 }}>· Export CSV / พิมพ์ PDF ตอนนี้ = รายการมาสาย (วันไหน · เช็คอินกี่โมง · สายกี่นาที)</span>}
         </div>
       )}
 
