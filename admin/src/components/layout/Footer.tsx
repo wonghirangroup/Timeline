@@ -59,7 +59,7 @@ export default function Footer() {
     }}>
       {/* ซ้าย: โลโก้ YooNai (แทนชื่อ+โลโก้ TimeLine เดิม) + เวอร์ชัน + ลิขสิทธิ์ + โลโก้ tenant */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <img src="/yoonai-logo.png" alt="YooNai" style={{ height: 40, objectFit: 'contain' }} />
+        <img src="/yoonai-wordmark.png" alt="YooNai" style={{ height: 36, objectFit: 'contain' }} />
         <span title={`build ${BUILD_ID}`} style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{APP_VERSION}<span style={{ fontWeight: 400, fontSize: '11px', marginLeft: 6, color: '#94a3b8', fontFamily: 'monospace' }}>{BUILD_ID}</span></span>
         <span style={{ color: '#cbd5e1' }}>·</span>
         <span style={{ fontSize: '13.5px' }}>© {buddhistYear()} {data?.name ?? '…'}</span>

@@ -33,9 +33,9 @@ function IntroSplash({ exiting }: { exiting: boolean }) {
       transition: 'transform 0.65s cubic-bezier(0.65,0,0.35,1)',
     }}>
       <img
-        src="/yoonai-logo.png" alt="YooNai"
+        src="/yoonai-wordmark.png" alt="YooNai"
         className={exiting ? undefined : 'animate-intro-logo-pop'}
-        style={{ height: 240, maxWidth: '70vw', borderRadius: 24, opacity: exiting ? 0 : 1, transition: 'opacity 0.3s' }}
+        style={{ width: 420, maxWidth: '70vw', background: '#fff', padding: '8px 12px', borderRadius: 24, opacity: exiting ? 0 : 1, transition: 'opacity 0.3s' }}
       />
       <p style={{
         margin: 0, opacity: exiting ? 0 : 1, transition: 'opacity 0.3s',

@@ -277,10 +277,9 @@ function SidebarContent({ onLogout, onNavClick, collapsed, onToggleCollapse }: {
         minHeight: collapsed ? 0 : 88,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: collapsed ? 0 : 10 }}>
-          <img src="/yoonai-logo.png" alt="YooNai" style={{ height: collapsed ? 44 : 52, width: collapsed ? 44 : 52, objectFit: 'cover', flexShrink: 0, borderRadius: 14, boxShadow: '0 4px 12px rgba(36,75,131,0.14)' }} />
-          {!collapsed && (
-            <p style={{ fontSize: 21, fontWeight: 800, color: '#0B2A8A', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap' }}>YooNai</p>
-          )}
+          {collapsed
+            ? <img src="/yoonai-logo.png" alt="YooNai" style={{ height: 44, width: 44, objectFit: 'cover', flexShrink: 0, borderRadius: 14, boxShadow: '0 4px 12px rgba(36,75,131,0.14)' }} />
+            : <img src="/yoonai-wordmark.png" alt="YooNai" style={{ height: 52, objectFit: 'contain', flexShrink: 0 }} />}
         </div>
 
         {!collapsed && (
