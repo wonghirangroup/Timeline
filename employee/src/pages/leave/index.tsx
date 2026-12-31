@@ -683,6 +683,12 @@ function getAllWeeksOfMonth(month: string): string[] {
   for (let day = 1; day <= days; day++) mondays.add(getMondayOfDate(toDateStr(month, day)))
   return [...mondays].sort()
 }
+// จำนวนช่องของตารางปฏิทิน (อา-ส) — ต้องพอทั้งวันทุกวันของเดือน และทุกสัปดาห์ (จ-อา) ที่แตะเดือนนี้
+// นับสัปดาห์แบบ จ-อา อย่างเดียวไม่พอ: เดือนที่วันสุดท้ายเป็นวันอาทิตย์ (เช่น 31 ม.ค. 2570) จะขาดแถวสุดท้าย
+function getGridCells(month: string): number {
+  const rows = Math.ceil((getFirstDow(month) + getDaysInMonth(month)) / 7)
+  return Math.max(rows, getAllWeeksOfMonth(month).length) * 7
+}
 // สัปดาห์ที่ "ต้องเลือกให้ครบ" ในตัวเลือกปฏิทิน — ไม่นับสัปดาห์ที่ผ่านไปแล้วทั้งสัปดาห์
 // (ถ้านับ ผู้ใช้จะติด deadlock: สัปดาห์ที่ผ่านไปแล้วทุกวันถูก disable จาก isPast
 // แต่ requiredWeeks ยังนับรวมอยู่ → ไม่มีทางเลือกให้ครบ (0/6) ได้เลยถ้าเปิดดูกลางเดือน)
@@ -998,7 +1004,7 @@ function MonthlyBatchBooking({ employeeId, branchId, initialMonth }: { employeeI
   // (เช่น พ.ย. 2569 มี 30 วัน วันแรกเป็นอาทิตย์ → ปัดเศษได้พอดี 5 แถว แต่จริงๆ มี 6 สัปดาห์ที่
   // แตะเดือนนี้ เพราะสัปดาห์สุดท้ายเริ่มวันที่ 30 พ.ย. ยาวไปจนถึง 6 ธ.ค.) ถ้าใช้แค่ปัดเศษจะขาด
   // แถวสุดท้ายไป ทำให้เลือกวันของสัปดาห์ที่ 6 (ต้องเลือกให้ครบ) ไม่ได้เลย
-  const totalCells    = getAllWeeksOfMonth(month).length * 7
+  const totalCells    = getGridCells(month)
 
   const periodQ = useQuery<PeriodStatus>({
     queryKey: ['employee', 'weekly-off-period', branchId, month],
@@ -1815,7 +1821,7 @@ function LeaveQuotaBooking({ employeeId, balances, ownRequests }: {
 
   const daysInMonth = getDaysInMonth(month)
   const firstDow    = getFirstDow(month)
-  const totalCells  = getAllWeeksOfMonth(month).length * 7
+  const totalCells  = getGridCells(month)
 
   // เพื่อนร่วมสาขา/ตำแหน่งที่ลาทับเดือนนี้ — โชว์จุดสีบนปฏิทินเหมือนหน้าวันหยุดประจำ
   const colleagueQ = useQuery<Array<{ start_date: string; end_date: string; same_position?: boolean }>>({
